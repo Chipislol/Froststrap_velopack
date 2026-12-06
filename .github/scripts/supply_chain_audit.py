@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supply-chain advisory audit for the Rust, npm and Python dependencies.
+"""Supply-chain advisory audit for the Rust and npm dependencies.
 
   collect [--dir DIR]           print the advisory findings for a checkout as JSON
   diff --base REF               fail only on findings this checkout has that REF does not
@@ -12,7 +12,7 @@ landed against a dependency that is already on the base branch. `diff` audits th
 temporary git worktree and fails only on newly introduced findings. The scheduled supply-chain
 workflow runs `report` and files an issue for everything else.
 
-Requires cargo-deny, npm, uv and pip-audit on PATH.
+Requires cargo-deny and npm on PATH.
 """
 
 import argparse
@@ -23,7 +23,6 @@ import sys
 import tempfile
 
 NPM_DIR = "src/lib-nodejs"
-PYTHON_DIR = "src/lib-python"
 
 
 def run(cmd, cwd, **kwargs):
@@ -78,29 +77,8 @@ def collect_npm(root):
     return findings
 
 
-def collect_python(root):
-    project = os.path.join(root, PYTHON_DIR)
-    export = run(["uv", "export", "--frozen", "--no-hashes", "--no-emit-project"], project)
-    if export.returncode != 0:
-        raise RuntimeError(f"uv export failed:\n{export.stderr[-4000:]}")
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as req:
-        req.write(export.stdout)
-    try:
-        proc = run(["pip-audit", "-r", req.name, "-f", "json", "--progress-spinner", "off"], project)
-    finally:
-        os.unlink(req.name)
-    report = json.loads(proc.stdout or "{}")
-    if "dependencies" not in report:
-        raise RuntimeError(f"pip-audit failed:\n{proc.stderr[-4000:]}")
-    return [
-        {"ecosystem": "python", "id": v["id"], "package": d["name"], "version": d.get("version", "?"),
-         "title": ", ".join(v.get("aliases", []))}
-        for d in report["dependencies"] for v in d.get("vulns", [])
-    ]
-
-
 def collect(root):
-    return collect_cargo(root) + collect_npm(root) + collect_python(root)
+    return collect_cargo(root) + collect_npm(root)
 
 
 def key(finding):

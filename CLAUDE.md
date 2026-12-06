@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Velopack is an installation and auto-update framework for cross-platform desktop applications. It has a C#/.NET frontend (library + CLI tool called `vpk`) and a Rust backend (update binaries for Windows/macOS/Linux). The library supports C#, C++, Node.js, Python, and Rust clients.
+Velopack is an installation and auto-update framework for cross-platform desktop applications. It has a C#/.NET frontend (library + CLI tool called `vpk`) and a Rust backend (update binaries for Windows/macOS/Linux). The library supports C#, C++, Node.js, and Rust clients.
 
 ## CRITICAL: Do Not `cd` to the Repo Root
 
@@ -68,7 +68,6 @@ src/
 ├── bins/                # Rust update binaries (update.exe, UpdateNix, UpdateMac)
 ├── lib-cpp/             # C++ bindings via cbindgen
 ├── lib-nodejs/          # Node.js FFI bindings (neon)
-├── lib-python/          # Python bindings via PyO3
 ├── vpk/                 # CLI tool entry point
 │   ├── Velopack.Core/           # Core CLI abstractions
 │   ├── Velopack.Packaging/      # Base packaging logic
@@ -88,12 +87,12 @@ test/
 ├── fixtures/                    # Test fixture files
 ├── PathHelper.cs                # Shared test utilities (linked into all test projects)
 └── GlobalUsings.cs              # Shared usings (linked into all test projects)
-samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
+samples/                         # Example apps (C#, C++, Node.js, Rust)
 ```
 
 ## Architecture
 
-**Core libraries**: `lib-csharp` and `lib-rust` are the two core libraries and must be kept in sync. Other language bindings (Node.js, Python, C++) are built on top of `lib-rust`. The libraries invoke the update binaries (`src/bins/` — e.g. `update.exe`) to perform actual install/update operations.
+**Core libraries**: `lib-csharp` and `lib-rust` are the two core libraries and must be kept in sync. Other language bindings (Node.js, C++) are built on top of `lib-rust`. The libraries invoke the update binaries (`src/bins/` — e.g. `update.exe`) to perform actual install/update operations.
 
 **Backwards compatibility**: Changes to the CLI/binaries must be backwards compatible, because older library versions shipped with apps in the field may call newer executables.
 
@@ -205,7 +204,7 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 
 ## Fork-specific setup
 
-This is a hard fork. Releases are GitHub releases only (no NuGet, npm, crates.io or PyPI publishing).
+This is a hard fork. Releases are GitHub releases only (no NuGet, npm or crates.io publishing). The Python bindings (`lib-python`) were removed.
 - **Embedded mode:** when `.git/HEAD` doesn't exist (submodule checkout or a plain source tree, e.g. nix),
   `src/Directory.Build.props` sets `VelopackEmbedded=true`:
   - NBGV reads the version from `version.json` without git (`NBGV_GitEngine=Disabled`).
@@ -241,7 +240,7 @@ This is a hard fork. Releases are GitHub releases only (no NuGet, npm, crates.io
 
 Covers every `vpk` upload/download destination (local, S3, Azure, Gitea x3 versions, GitHub) and
 update-*source* tests run cross-language via small CLI harnesses in 5 languages (C# in-process,
-Rust, C++, Node.js, Python — see `harnesses/`). Destinations/sources run against a local docker
+Rust, C++, Node.js — see `harnesses/`). Destinations/sources run against a local docker
 stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5-repo lock pool
 (`caesay/velopack-test-{1..5}`).
 
@@ -255,7 +254,7 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
   polling shares the CI token's API rate limit and starved concurrent runs. Flip the flag to re-enable.
 - Live GitHub tests need the `VELOPACK_DEPLOYMENT_TEST_TOKEN` env var (on Windows a User-level
   variable works — tests also read `EnvironmentVariableTarget.User`).
-- Language harnesses are built once per test session (cargo / npm / maturin venv / cmake); a
+- Language harnesses are built once per test session (cargo / npm / cmake); a
   missing toolchain skips just that language's rows.
 - **Avoid running test projects in parallel processes** — the C# TestApp is published once per
   test process (cached in `Velopack.TestCommon.TestApp`; the test string is injected via a
@@ -264,19 +263,6 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
 
 ## Supply-chain audit
 
-- `.github/scripts/supply_chain_audit.py` audits advisories for Rust (`cargo deny`), npm (`src/lib-nodejs`) and Python (`src/lib-python`, pip-audit).
+- `.github/scripts/supply_chain_audit.py` audits advisories for Rust (`cargo deny`) and npm (`src/lib-nodejs`).
 - PR/push builds (`build-tests.yml` → `supply-chain`) gate on `cargo deny check bans licenses sources`, but only fail on advisories the change **introduces** vs the base commit (`diff --base`); pre-existing ones are warnings.
 - `supply-chain.yml` runs daily on `develop` (`report`) and keeps one open issue labelled `supply-chain` while advisories exist, closing it when clean. Fix those on `develop` directly.
-
-## Python type stubs (lib-python)
-
-`src/lib-python` ships a committed `velopack.pyi` (PEP 561 stubs, generated by `pyo3-stub-gen`) plus a `py.typed` marker; maturin bundles both into the wheel via the `[tool.maturin] include` list. Regenerate after any change to the lib-python public API:
-
-```bash
-cd src/lib-python
-cargo run --no-default-features --features stub-gen --bin stub_gen   # writes velopack.pyi
-```
-
-- The DTO stubs/docstrings come from `///` comments on the Rust structs and are emitted by `src/code-generator/Templates/python_asset.hbs` — regenerate `types.rs` with the code-generator, do not hand-edit it.
-- **Requires Python ≥ 3.10** for generation (pyo3-stub-gen references `Py_3_10` types). The shipped wheel is still `abi3-py39` — the generator just builds `--no-default-features` (abi3 OFF) against the real interpreter. If only an older `python3` is on PATH, point pyo3 at a newer one, e.g. `PYO3_PYTHON=$(uv python find 3.12)`.
-- pyo3 features are split so this works: the default `extension` feature enables `pyo3/extension-module` + `abi3` + `abi3-py39`; `--no-default-features --features stub-gen` turns those off and pulls in the optional `pyo3-stub-gen`. CI (`build-python.yml` → `stub-check`, on Linux) fails if `velopack.pyi` is stale.

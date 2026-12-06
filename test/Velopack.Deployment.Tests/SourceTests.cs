@@ -9,7 +9,7 @@ namespace Velopack.Deployment.Tests;
 
 /// <summary>
 /// Shared plumbing for the cross-language update-source tests. Every source kind is exercised through every
-/// client library (C# in-process for coverage; Rust/C++/Python/Node.js via the external harnesses run by
+/// client library (C# in-process for coverage; Rust/C++/Node.js via the external harnesses run by
 /// <see cref="HarnessRunner"/>). All rows share the same expectations: an installed 1.0.0 app sees a 2.0.0
 /// update on the 'stable' channel, downloads it, and the SHA256 matches the packed nupkg. The source-kind
 /// classes below are split by target so different backing services parallelize; tests hitting the same
@@ -119,7 +119,6 @@ public class FileSourceTests(ITestOutputHelper output)
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
     [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.Python)]
     [InlineData(HarnessLang.NodeJs)]
     public async Task FileSourceCheckAndDownload(HarnessLang lang)
     {
@@ -143,7 +142,6 @@ public class HttpSourceTests(ITestOutputHelper output)
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
     [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.Python)]
     [InlineData(HarnessLang.NodeJs)]
     public async Task HttpSourceCheckAndDownload(HarnessLang lang)
     {
@@ -172,7 +170,6 @@ public class GiteaSourceTests(ITestOutputHelper output)
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
     [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.Python)]
     [InlineData(HarnessLang.NodeJs)]
     public async Task GiteaSourceCheckAndDownload(HarnessLang lang)
     {
@@ -244,7 +241,6 @@ public class GitLabSourceTests(ITestOutputHelper output)
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
     [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.Python)]
     [InlineData(HarnessLang.NodeJs)]
     public async Task GitLabSourceCheckAndDownload(HarnessLang lang)
     {
@@ -333,7 +329,6 @@ public class GithubSourceLiveTests : IClassFixture<GithubLiveContext>
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
     [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.Python)]
     [InlineData(HarnessLang.NodeJs)]
     public async Task GithubSourceLive(HarnessLang lang)
     {

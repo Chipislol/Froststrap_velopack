@@ -21,7 +21,6 @@ jobs:
           - CSharpUno
           - CSharpWpf
           - NodeJSElectron
-          - PythonWXPython
           - RustIced
         os: [windows, ubuntu] #, macos]
         include:
@@ -68,25 +67,6 @@ jobs:
           sudo apt-cache search libgtk*
           sudo apt install -y libwxgtk3.2-dev libgtk-3-dev
         if: ${{ matrix.sample == 'CPlusPlusWidgets' && matrix.os == 'ubuntu' }}
-      - name: Install uv
-        run: |
-          pip install uv
-        if: ${{ matrix.sample == 'PythonWXPython' }}
-      - name: Install wxPython (macOS)
-        working-directory: samples/${{ matrix.sample }}
-        run: |
-          pip install -U wxPython
-        if: ${{ matrix.sample == 'PythonWXPython' && matrix.os == 'macos' }}
-      - name: Install wxPython (Linux)
-        run: |
-          sudo apt update
-          sudo apt install -y python3-wxgtk4.0
-        if: ${{ matrix.sample == 'PythonWXPython' && matrix.os == 'ubuntu' }}
-      - name: Setup uv venv for wxPython (Linux)
-        working-directory: samples/${{ matrix.sample }}
-        run: |
-          uv venv --system-site-packages
-        if: ${{ matrix.sample == 'PythonWXPython' && matrix.os == 'ubuntu' }}
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:

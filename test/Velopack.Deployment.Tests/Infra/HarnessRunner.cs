@@ -15,8 +15,6 @@ public enum HarnessLang
     Rust,
     /// <summary> External Node.js harness (src/lib-nodejs FFI bindings). </summary>
     NodeJs,
-    /// <summary> External Python harness (src/lib-python PyO3 bindings, pip-installed into a venv). </summary>
-    Python,
     /// <summary> External C++ harness (src/lib-cpp headers linked against velopack_libc). </summary>
     Cpp,
 }
@@ -77,7 +75,6 @@ public static class HarnessRunner
 
     private static readonly ConcurrentDictionary<HarnessLang, LangState> _states = new();
     private static readonly ConcurrentDictionary<string, Lazy<Task<bool>>> _toolProbes = new();
-    private static string? _pythonExe; // resolved system interpreter used to create the venv
     private static string? _cmakeExe; // "cmake" from PATH, or the VS-bundled cmake found via vswhere
 
     /// <summary>
@@ -100,10 +97,6 @@ public static class HarnessRunner
                 Assert.SkipWhen(!await ProbeToolAsync("node", "--version"), "node is not installed / not on PATH.");
                 Assert.SkipWhen(!await ProbeNpmAsync(), "npm is not installed / not on PATH.");
                 Assert.SkipWhen(!await ProbeToolAsync("cargo", "--version"), "cargo is required to build the Node.js native module.");
-                break;
-            case HarnessLang.Python:
-                Assert.SkipWhen(await ResolvePythonAsync() == null, "python (3.x) is not installed / not on PATH.");
-                Assert.SkipWhen(!await ProbeToolAsync("cargo", "--version"), "cargo is required to build the Python native module.");
                 break;
             case HarnessLang.Cpp:
                 Assert.SkipWhen(
@@ -161,7 +154,6 @@ public static class HarnessRunner
         string[] required = lang switch {
             HarnessLang.Rust => new[] { Path.Combine("rust", "Cargo.toml"), Path.Combine("rust", "src", "main.rs") },
             HarnessLang.NodeJs => new[] { Path.Combine("nodejs", "harness.mjs"), Path.Combine("nodejs", "package.json") },
-            HarnessLang.Python => new[] { Path.Combine("python", "harness.py") },
             HarnessLang.Cpp => new[] { Path.Combine("cpp", "main.cpp"), Path.Combine("cpp", "CMakeLists.txt") },
             _ => Array.Empty<string>(),
         };
@@ -188,9 +180,6 @@ public static class HarnessRunner
                         break;
                     case HarnessLang.NodeJs:
                         await BuildNodeJsAsync(state, log);
-                        break;
-                    case HarnessLang.Python:
-                        await BuildPythonAsync(state, log);
                         break;
                     case HarnessLang.Cpp:
                         await BuildCppAsync(state, log);
@@ -276,38 +265,6 @@ public static class HarnessRunner
         state.LaunchWorkDir = harnessDir;
     }
 
-    private static async Task BuildPythonAsync(LangState state, ILogger log)
-    {
-        var python = await ResolvePythonAsync() ?? throw new ToolchainMissingException("python is not on PATH.");
-        var venvDir = Path.Combine(ObjDir, "pyvenv");
-        var venvPython = OperatingSystem.IsWindows()
-            ? Path.Combine(venvDir, "Scripts", "python.exe")
-            : Path.Combine(venvDir, "bin", "python");
-
-        if (!File.Exists(venvPython)) {
-            Directory.CreateDirectory(ObjDir);
-            await ExecCheckedAsync(python, new[] { "-m", "venv", venvDir }, RepoRoot, null, log, BuildTimeout, "python-venv");
-        }
-
-        // maturin develop shells out to `pip install --group`, which needs pip >= 25.1 — stock venv pips
-        // (e.g. on CI runners) are older, so always upgrade pip before installing/running maturin.
-        var libPythonDir = Path.Combine(RepoRoot, "src", "lib-python");
-        var manifest = Path.Combine(libPythonDir, "Cargo.toml");
-        await ExecCheckedAsync(venvPython, new[] { "-m", "pip", "install", "--quiet", "--upgrade", "pip" }, RepoRoot, null, log, BuildTimeout, "pip-upgrade");
-        await ExecCheckedAsync(venvPython, new[] { "-m", "pip", "install", "--quiet", "maturin" }, RepoRoot, null, log, BuildTimeout, "pip-maturin");
-
-        // maturin develop installs the freshly-built extension module into the venv given by VIRTUAL_ENV.
-        // It must run from src/lib-python: pip resolves dependency groups against the pyproject.toml in
-        // the CURRENT directory.
-        var env = new Dictionary<string, string> { ["VIRTUAL_ENV"] = venvDir };
-        await ExecCheckedAsync(
-            venvPython, new[] { "-m", "maturin", "develop", "--manifest-path", manifest }, libPythonDir, env, log, BuildTimeout, "maturin-develop");
-
-        state.LaunchFile = venvPython;
-        state.LaunchPrefixArgs = new[] { "harness.py" };
-        state.LaunchWorkDir = Path.Combine(HarnessesDir, "python");
-    }
-
     private static async Task BuildCppAsync(LangState state, ILogger log)
     {
         var cmake = await ResolveCMakeAsync() ?? throw new ToolchainMissingException("cmake could not be resolved (PATH or vswhere).");
@@ -375,20 +332,6 @@ public static class HarnessRunner
                     return false;
                 }
             })).Value;
-    }
-
-    private static async Task<string?> ResolvePythonAsync()
-    {
-        if (_pythonExe != null)
-            return _pythonExe;
-        foreach (var candidate in new[] { "python", "python3" }) {
-            if (await ProbeToolAsync(candidate, "--version")) {
-                _pythonExe = candidate;
-                return candidate;
-            }
-        }
-
-        return null;
     }
 
     /// <summary>

@@ -6,7 +6,6 @@ members = [
     "src/lib-rust",
     "src/lib-nodejs/velopack_nodeffi",
     "src/lib-cpp",
-    "src/lib-python",
     "src/wix-dll",
     "src/win7-shims",
 ]
@@ -90,10 +89,6 @@ uuid = { version = "1.29", features = ["v4", "fast-rng", "macro-diagnostics"] }
 walkdir = "2.5"
 rayon = "1.12"
 progress-streams = "1.1"
-pyo3 = { version = "0.30", features = ["macros", "anyhow"] }
-pyo3-build-config = "0.30"
-pyo3-log = "0.13"
-pyo3-stub-gen = "0.23"
 winreg = "0.56"
 serial_test = { version = "4", features = ["file_locks"] }
 sys-locale = "0.3"

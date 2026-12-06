@@ -6,21 +6,6 @@ permissions:
   contents: read
 
 jobs:
-  python: 
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download Python Artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: pythondl
-          pattern: wheels-*
-          merge-multiple: true
-      - name: Upload lib-python package
-        uses: actions/upload-artifact@v7
-        with:
-          name: lib-python
-          path: pythondl
-
   rust:
     runs-on: ubuntu-latest
     steps:

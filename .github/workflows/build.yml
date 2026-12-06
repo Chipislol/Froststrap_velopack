@@ -21,9 +21,6 @@ jobs:
       contents: read
       actions: write
 
-  build-python:
-    uses: ./.github/workflows/build-python.yml
-    
   build-tests:
     uses: ./.github/workflows/build-tests.yml
     permissions:
@@ -37,7 +34,7 @@ jobs:
     uses: ./.github/workflows/build-samples.yml
 
   build-packages:
-    needs: [build-python, build-rust]
+    needs: [build-rust]
     uses: ./.github/workflows/build-packages.yml
 
   release:

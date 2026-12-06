@@ -88,29 +88,6 @@ jobs:
           files: ./test/coverage/junit.*.xml
           flags: nodejs
 
-  python:
-    # strategy:
-    #   fail-fast: false
-    #   matrix:
-    #     os: [windows-latest, ubuntu-latest, macos-latest]
-    # runs-on: ${{ matrix.os }}
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Setup Job Environment
-        uses: ./.github/actions/job-setup
-      - name: Install Dependencies
-        working-directory: src/lib-python
-        run: |
-          dotnet tool update -g vpk
-          pip install uv
-          uv sync
-      - name: Check lib-python
-        working-directory: src/lib-python/test
-        run: uv run python run_test.py
-
   vpk:
     strategy:
       fail-fast: false
@@ -553,10 +530,6 @@ jobs:
         uses: taiki-e/install-action@cargo-deny
       - name: Check Rust bans, licenses and sources (cargo-deny)
         run: cargo deny check bans licenses sources
-
-      - uses: astral-sh/setup-uv@v10.3.0
-      - name: Install pip-audit
-        run: pip install pip-audit
 
       - name: Audit advisories introduced by this change
         env:

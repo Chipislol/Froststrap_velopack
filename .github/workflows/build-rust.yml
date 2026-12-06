@@ -45,7 +45,7 @@ jobs:
         run: rustup target add ${{ matrix.rust_target }}
       - name: Build Rust (${{ matrix.target }})
         run: |
-          cargo build --locked --target ${{ matrix.rust_target }} --features windows --release --workspace --exclude velopack_python
+          cargo build --locked --target ${{ matrix.rust_target }} --features windows --release --workspace
           mkdir artifacts
           move target\${{ matrix.rust_target }}\release\velopack_nodeffi.dll artifacts\velopack_nodeffi_win_${{ matrix.target }}_msvc.node
           move target\${{ matrix.rust_target }}\release\velopack_libc.dll artifacts\velopack_libc_win_${{ matrix.target }}_msvc.dll
