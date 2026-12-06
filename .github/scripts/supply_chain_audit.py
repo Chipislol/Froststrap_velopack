@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supply-chain advisory audit for the Rust and npm dependencies.
+"""Supply-chain advisory audit for the Rust dependencies.
 
   collect [--dir DIR]           print the advisory findings for a checkout as JSON
   diff --base REF               fail only on findings this checkout has that REF does not
@@ -12,7 +12,7 @@ landed against a dependency that is already on the base branch. `diff` audits th
 temporary git worktree and fails only on newly introduced findings. The scheduled supply-chain
 workflow runs `report` and files an issue for everything else.
 
-Requires cargo-deny and npm on PATH.
+Requires cargo-deny on PATH.
 """
 
 import argparse
@@ -21,9 +21,6 @@ import os
 import subprocess
 import sys
 import tempfile
-
-NPM_DIR = "src/lib-nodejs"
-
 
 def run(cmd, cwd, **kwargs):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, **kwargs)
@@ -57,28 +54,8 @@ def collect_cargo(root):
     return findings
 
 
-def collect_npm(root):
-    proc = run(["npm", "audit", "--json"], os.path.join(root, NPM_DIR), shell=os.name == "nt")
-    report = json.loads(proc.stdout or "{}")
-    if "error" in report:
-        raise RuntimeError(f"npm audit failed: {report['error']}")
-    findings = []
-    for name, vuln in report.get("vulnerabilities", {}).items():
-        for via in vuln.get("via", []):
-            # string entries point at another vulnerable package, which is reported on its own
-            if isinstance(via, dict):
-                findings.append({
-                    "ecosystem": "npm",
-                    "id": via.get("url") or str(via.get("source")),
-                    "package": name,
-                    "version": vuln.get("range", "?"),
-                    "title": via.get("title", ""),
-                })
-    return findings
-
-
 def collect(root):
-    return collect_cargo(root) + collect_npm(root)
+    return collect_cargo(root)
 
 
 def key(finding):

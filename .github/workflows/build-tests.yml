@@ -57,37 +57,6 @@ jobs:
           report_type: test_results
           files: ./test/coverage/junit.*.xml
           flags: rust
-      ## NODEJS TESTS
-      - name: Clean Rust Build
-        run: cargo clean
-      - name: Setup Rust Coverage Instrumentation
-        shell: bash
-        run: cargo llvm-cov show-env | sed "s/='\(.*\)'/=\1/" >> "$GITHUB_ENV"
-      - name: Check lib-nodejs
-        working-directory: src/lib-nodejs
-        run: |
-          npm ci
-          npm run build
-          npm run test
-      - name: Generate Node.js Rust Coverage
-        shell: bash
-        run: >-
-          cargo llvm-cov report
-          --cobertura --output-path ./test/coverage/coverage.rust-nodejs.${{ matrix.os }}.xml
-      - name: Upload Node.js Coverage
-        uses: codecov/codecov-action@v7
-        with:
-          directory: src/lib-nodejs/coverage
-          files: ./test/coverage/coverage.rust-nodejs.${{ matrix.os }}.xml
-          flags: nodejs
-      - name: Upload Node.js Test Results
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@v7
-        with:
-          report_type: test_results
-          files: ./test/coverage/junit.*.xml
-          flags: nodejs
-
   vpk:
     strategy:
       fail-fast: false

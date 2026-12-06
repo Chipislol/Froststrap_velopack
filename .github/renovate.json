@@ -6,7 +6,6 @@
     ":configMigration",
     ":pinDevDependencies",
     "abandonments:recommended",
-    "security:minimumReleaseAgeNpm",
     ":maintainLockFilesWeekly",
     ":semanticCommitsDisabled"
   ],
@@ -51,11 +50,6 @@
       "matchFileNames": ["Cargo.toml", "src/**"]
     },
     {
-      "groupName": "npm packages",
-      "matchDatasources": "npm",
-      "matchFileNames": ["src/**"]
-    },
-    {
       "groupName": "dotnet packages",
       "matchDatasources": "nuget",
       "matchFileNames": ["src/**"]
@@ -89,13 +83,6 @@
       "separateMajorMinor": false,
       "automerge": true
     },
-    {
-      "groupName": "sample js packages",
-      "matchDatasources": "npm",
-      "matchFileNames": ["samples/**"],
-      "separateMajorMinor": false,
-      "automerge": true
-    },
     // gitea 1.22/1.24 test images are intentional old-server compatibility pins (gitea:latest covers new releases)
     {
       "matchDatasources": ["docker"],
@@ -104,15 +91,6 @@
       "enabled": false
     },
     // held-back packages
-    {
-      "matchPackageNames": "typescript",
-      "matchFileNames": ["samples/NodeJSElectron/**"],
-      "allowedVersions": "< 7.0.0" // TS7 has no JS API yet; ts-loader, fork-ts-checker and ts-node (forge.config.ts) need it
-    },
-    {
-      "matchPackageNames": "@types/node",
-      "allowedVersions": "< 26.0.0" // keep types close to the Node version lib-nodejs targets (@tsconfig/node24)
-    },
     {
       "matchPackageNames": "/^WixToolset\\./",
       "allowedVersions": "< 6.0.0" // 6.0+ requires OSMF license acceptance

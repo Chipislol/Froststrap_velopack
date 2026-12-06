@@ -9,7 +9,7 @@ namespace Velopack.Deployment.Tests;
 
 /// <summary>
 /// Shared plumbing for the cross-language update-source tests. Every source kind is exercised through every
-/// client library (C# in-process for coverage; Rust/C++/Node.js via the external harnesses run by
+/// client library (C# in-process for coverage; Rust via the external harnesses run by
 /// <see cref="HarnessRunner"/>). All rows share the same expectations: an installed 1.0.0 app sees a 2.0.0
 /// update on the 'stable' channel, downloads it, and the SHA256 matches the packed nupkg. The source-kind
 /// classes below are split by target so different backing services parallelize; tests hitting the same
@@ -107,7 +107,7 @@ internal static class SourceTestHelpers
 }
 
 /// <summary>
-/// File source (<see cref="SimpleFileSource"/>) across all five client languages. Uses only the shared
+/// File source (<see cref="SimpleFileSource"/>) across both client languages (C# and Rust). Uses only the shared
 /// in-process fixture feed and per-test temp install dirs, so it needs no external target and runs in its
 /// own (implicit per-class) collection.
 /// </summary>
@@ -118,8 +118,6 @@ public class FileSourceTests(ITestOutputHelper output)
     [Theory]
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
-    [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.NodeJs)]
     public async Task FileSourceCheckAndDownload(HarnessLang lang)
     {
         using var logger = _output.BuildLoggerFor<FileSourceTests>();
@@ -130,7 +128,7 @@ public class FileSourceTests(ITestOutputHelper output)
 }
 
 /// <summary>
-/// HTTP source (<see cref="SimpleWebSource"/>) across all five client languages. Each row spins up its own
+/// HTTP source (<see cref="SimpleWebSource"/>) across both client languages (C# and Rust). Each row spins up its own
 /// <see cref="StaticFileServer"/> on a random loopback port over the shared fixture feed, so it needs no
 /// external target and runs in its own (implicit per-class) collection.
 /// </summary>
@@ -141,8 +139,6 @@ public class HttpSourceTests(ITestOutputHelper output)
     [Theory]
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
-    [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.NodeJs)]
     public async Task HttpSourceCheckAndDownload(HarnessLang lang)
     {
         using var logger = _output.BuildLoggerFor<HttpSourceTests>();
@@ -154,7 +150,7 @@ public class HttpSourceTests(ITestOutputHelper output)
 }
 
 /// <summary>
-/// Gitea source (<see cref="GiteaSource"/>) across all five client languages, plus C#-only prerelease
+/// Gitea source (<see cref="GiteaSource"/>) across both client languages (C# and Rust), plus C#-only prerelease
 /// filtering. Targets the <c>gitea-latest</c> server (API back-compat is covered by the destination suites),
 /// so it shares the <c>gitea-latest</c> collection with <c>GiteaLatestDeploymentTests</c>.
 /// </summary>
@@ -169,8 +165,6 @@ public class GiteaSourceTests(ITestOutputHelper output)
     [Theory]
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
-    [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.NodeJs)]
     public async Task GiteaSourceCheckAndDownload(HarnessLang lang)
     {
         await DockerServices.SkipUnlessGiteaUpAsync(SourceGitea);
@@ -229,7 +223,7 @@ public class GiteaSourceTests(ITestOutputHelper output)
 }
 
 /// <summary>
-/// GitLab source (<see cref="GitlabSource"/>) across all five client languages, plus C#-only upcoming-release
+/// GitLab source (<see cref="GitlabSource"/>) across both client languages (C# and Rust), plus C#-only upcoming-release
 /// filtering. Runs against the local GitLab container, so it owns the <c>gitlab</c> collection.
 /// </summary>
 [Collection("gitlab")]
@@ -240,8 +234,6 @@ public class GitLabSourceTests(ITestOutputHelper output)
     [Theory]
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
-    [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.NodeJs)]
     public async Task GitLabSourceCheckAndDownload(HarnessLang lang)
     {
         await DockerServices.SkipUnlessGitLabUpAsync();
@@ -307,7 +299,7 @@ public class GitLabSourceTests(ITestOutputHelper output)
 }
 
 /// <summary>
-/// Live GitHub source tests across all five client languages. All rows share ONE leased test repo
+/// Live GitHub source tests across both client languages (C# and Rust). All rows share ONE leased test repo
 /// (see <see cref="GithubLiveContext"/>): the lease is acquired lazily by the first row that runs, the
 /// fixture feed is published to it once, and xunit's class-fixture disposal releases the lease after
 /// the last row finishes — even when rows fail. This class and <c>GitHubDeploymentTests</c> both consume
@@ -328,8 +320,6 @@ public class GithubSourceLiveTests : IClassFixture<GithubLiveContext>
     [Theory]
     [InlineData(HarnessLang.CSharp)]
     [InlineData(HarnessLang.Rust)]
-    [InlineData(HarnessLang.Cpp)]
-    [InlineData(HarnessLang.NodeJs)]
     public async Task GithubSourceLive(HarnessLang lang)
     {
         DeploymentTestEnv.SkipUnlessGitHubAvailable();

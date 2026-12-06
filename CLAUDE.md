@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Velopack is an installation and auto-update framework for cross-platform desktop applications. It has a C#/.NET frontend (library + CLI tool called `vpk`) and a Rust backend (update binaries for Windows/macOS/Linux). The library supports C#, C++, Node.js, and Rust clients.
+Velopack is an installation and auto-update framework for cross-platform desktop applications. It has a C#/.NET frontend (library + CLI tool called `vpk`) and a Rust backend (update binaries for Windows/macOS/Linux). The library supports C# and Rust clients.
 
 ## CRITICAL: Do Not `cd` to the Repo Root
 
@@ -66,8 +66,6 @@ src/
 │   └── UpdateManager.cs, VelopackApp.cs  # Primary public API
 ├── lib-rust/            # Core Rust library
 ├── bins/                # Rust update binaries (update.exe, UpdateNix, UpdateMac)
-├── lib-cpp/             # C++ bindings via cbindgen
-├── lib-nodejs/          # Node.js FFI bindings (neon)
 ├── vpk/                 # CLI tool entry point
 │   ├── Velopack.Core/           # Core CLI abstractions
 │   ├── Velopack.Packaging/      # Base packaging logic
@@ -76,7 +74,6 @@ src/
 │   ├── Velopack.Deployment/     # Upload to GitHub, S3, Azure, etc.
 │   ├── Velopack.Flow/           # Application flow/orchestration
 │   └── Velopack.Vpk/           # CLI entry using System.CommandLine
-├── code-generator/      # Cross-language type generator
 └── wix-dll/             # WiX MSI integration
 test/
 ├── Velopack.Tests/              # Core library unit tests
@@ -87,12 +84,12 @@ test/
 ├── fixtures/                    # Test fixture files
 ├── PathHelper.cs                # Shared test utilities (linked into all test projects)
 └── GlobalUsings.cs              # Shared usings (linked into all test projects)
-samples/                         # Example apps (C#, C++, Node.js, Rust)
+samples/                         # Example apps (C#, Rust)
 ```
 
 ## Architecture
 
-**Core libraries**: `lib-csharp` and `lib-rust` are the two core libraries and must be kept in sync. Other language bindings (Node.js, C++) are built on top of `lib-rust`. The libraries invoke the update binaries (`src/bins/` — e.g. `update.exe`) to perform actual install/update operations.
+**Core libraries**: `lib-csharp` and `lib-rust` are the two core libraries and must be kept in sync. The libraries invoke the update binaries (`src/bins/` — e.g. `update.exe`) to perform actual install/update operations.
 
 **Backwards compatibility**: Changes to the CLI/binaries must be backwards compatible, because older library versions shipped with apps in the field may call newer executables.
 
@@ -148,8 +145,8 @@ from `combase.dll` (Windows 8+; Windows 7 has them in ole32). `src/win7-shims` (
 each of those crates) defines the `__imp_` symbols for them via `global_asm!`, so the imports vanish and calls go through
 shims that use the real function when present and a Win7 fallback otherwise. Do not move back to the tier 3
 `*-win7-windows-msvc` targets (nightly + `-Z build-std` only, and they break on nightly).
-- **Never link the shims into libraries end users link or load themselves** (velopack_libc, velopack_nodeffi): only
-  into our own final artifacts that users don't consume directly.
+- **Never link the shims into libraries end users link or load themselves**: only into our own final artifacts that
+  users don't consume directly.
 - A new such artifact invokes `link_win7_shims!()` in its own root: the symbols have to be in the final crate's own
   object (an rlib definition loses to the import library), and `global_asm!` keeps them out of a cdylib's export
   table, unlike `#[export_name]`.
@@ -171,10 +168,9 @@ shims that use the real function when present and a Win7 fallback otherwise. Do 
 ## 32-bit ARM Linux
 
 32-bit ARM (`RuntimeCpu.arm`, RID `linux-arm`) means **ARMv7 hard-float only**, the same baseline as .NET's
-`linux-arm` and Node's armv7l builds. `UpdateNix_arm` and `testapp_linux_arm` are `armv7-unknown-linux-musleabihf`, the
-libs (`velopack_libc_linux_armhf_gnu.*`, `velopack_nodeffi_linux_armhf_gnu.node`) are `armv7-unknown-linux-gnueabihf`,
-and the AppImage runtime is type2-runtime's `runtime-armhf`. Soft-float (armel) and ARMv6 (Pi Zero / Pi 1) are not
-supported; C# maps only `Architecture.Arm` (not `Armv6`) to `RuntimeCpu.arm`.
+`linux-arm`. `UpdateNix_arm` and `testapp_linux_arm` are `armv7-unknown-linux-musleabihf`, and the AppImage runtime is
+type2-runtime's `runtime-armhf`. Soft-float (armel) and ARMv6 (Pi Zero / Pi 1) are not supported; C# maps only
+`Architecture.Arm` (not `Armv6`) to `RuntimeCpu.arm`.
 
 ## Locators
 
@@ -204,7 +200,9 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 
 ## Fork-specific setup
 
-This is a hard fork. Releases are GitHub releases only (no NuGet, npm or crates.io publishing). The Python bindings (`lib-python`) were removed.
+This is a hard fork. Releases are GitHub releases only (no NuGet or crates.io publishing). The Python,
+Node.js/TypeScript and C++ bindings (`lib-python`, `lib-nodejs`, `lib-cpp`), their samples and harnesses, and the
+cross-language type generator were removed.
 - **Embedded mode:** when `.git/HEAD` doesn't exist (submodule checkout or a plain source tree, e.g. nix),
   `src/Directory.Build.props` sets `VelopackEmbedded=true`:
   - NBGV reads the version from `version.json` without git (`NBGV_GitEngine=Disabled`).
@@ -239,8 +237,7 @@ This is a hard fork. Releases are GitHub releases only (no NuGet, npm or crates.
 ## Deployment Tests (test/Velopack.Deployment.Tests)
 
 Covers every `vpk` upload/download destination (local, S3, Azure, Gitea x3 versions, GitHub) and
-update-*source* tests run cross-language via small CLI harnesses in 5 languages (C# in-process,
-Rust, C++, Node.js — see `harnesses/`). Destinations/sources run against a local docker
+update-*source* tests run in C# (in-process) and Rust (CLI harness in `harnesses/rust`). Destinations/sources run against a local docker
 stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5-repo lock pool
 (`caesay/velopack-test-{1..5}`).
 
@@ -254,8 +251,7 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
   polling shares the CI token's API rate limit and starved concurrent runs. Flip the flag to re-enable.
 - Live GitHub tests need the `VELOPACK_DEPLOYMENT_TEST_TOKEN` env var (on Windows a User-level
   variable works — tests also read `EnvironmentVariableTarget.User`).
-- Language harnesses are built once per test session (cargo / npm / cmake); a
-  missing toolchain skips just that language's rows.
+- The Rust harness is built once per test session; a missing cargo skips just its rows.
 - **Avoid running test projects in parallel processes** — the C# TestApp is published once per
   test process (cached in `Velopack.TestCommon.TestApp`; the test string is injected via a
   `test_string.txt` file at pack time, not compiled in), but that publish still writes referenced
@@ -263,6 +259,6 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
 
 ## Supply-chain audit
 
-- `.github/scripts/supply_chain_audit.py` audits advisories for Rust (`cargo deny`) and npm (`src/lib-nodejs`).
+- `.github/scripts/supply_chain_audit.py` audits advisories for Rust (`cargo deny`).
 - PR/push builds (`build-tests.yml` → `supply-chain`) gate on `cargo deny check bans licenses sources`, but only fail on advisories the change **introduces** vs the base commit (`diff --base`); pre-existing ones are warnings.
 - `supply-chain.yml` runs daily on `develop` (`report`) and keeps one open issue labelled `supply-chain` while advisories exist, closing it when clean. Fix those on `develop` directly.

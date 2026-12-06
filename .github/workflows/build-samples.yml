@@ -5,22 +5,16 @@ on:
 permissions:
   contents: read
 
-env:
-  UV_FROZEN: "true"
-
 jobs:
   samples:
     strategy:
       fail-fast: false
       matrix:
         sample:
-          - CPlusPlusWidgets
-          - CPlusPlusWin32
           - CSharpAvalonia
           - CSharpMaui
           - CSharpUno
           - CSharpWpf
-          - NodeJSElectron
           - RustIced
         os: [windows, ubuntu] #, macos]
         include:
@@ -32,10 +26,6 @@ jobs:
           #  runner: macos-latest
         exclude:
           - os: ubuntu
-            sample: CPlusPlusWin32
-          - os: macos
-            sample: CPlusPlusWin32
-          - os: ubuntu
             sample: CSharpMaui
           - os: ubuntu
             sample: CSharpWpf
@@ -46,27 +36,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install wxWidgets (Windows)
-        working-directory: samples/${{ matrix.sample }}
-        run: |
-          curl -L -o wxWidgets-3.2.6-headers.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.6/wxWidgets-3.2.6-headers.7z
-          curl -L -o wxMSW-3.2.6_vc14x_x64_Dev.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.6/wxMSW-3.2.6_vc14x_x64_Dev.7z
-          curl -L -o wxMSW-3.2.6_vc14x_x64_ReleaseDLL.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.6/wxMSW-3.2.6_vc14x_x64_ReleaseDLL.7z
-          7z x wxWidgets-3.2.6-headers.7z -o".\wxWidgets" -y
-          7z x wxMSW-3.2.6_vc14x_x64_Dev.7z -o".\wxWidgets" -y
-          7z x wxMSW-3.2.6_vc14x_x64_ReleaseDLL.7z -o".\wxWidgets" -y
-          dir wxWidgets
-        if: ${{ matrix.sample == 'CPlusPlusWidgets' && matrix.os == 'windows' }}
-      - name: Install wxWidgets (MacOS)
-        run: brew install wxwidgets
-        if: ${{ matrix.sample == 'CPlusPlusWidgets' && matrix.os == 'macos' }}
-      - name: Install wxWidgets (Linux)
-        run: |
-          sudo apt update
-          sudo apt-cache search libwxgt*
-          sudo apt-cache search libgtk*
-          sudo apt install -y libwxgtk3.2-dev libgtk-3-dev
-        if: ${{ matrix.sample == 'CPlusPlusWidgets' && matrix.os == 'ubuntu' }}
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:

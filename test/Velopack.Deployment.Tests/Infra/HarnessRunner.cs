@@ -13,10 +13,6 @@ public enum HarnessLang
     CSharp,
     /// <summary> External Rust harness (bin crate <c>deployment-test-harness</c> on top of lib-rust). </summary>
     Rust,
-    /// <summary> External Node.js harness (src/lib-nodejs FFI bindings). </summary>
-    NodeJs,
-    /// <summary> External C++ harness (src/lib-cpp headers linked against velopack_libc). </summary>
-    Cpp,
 }
 
 /// <summary> The result JSON emitted by a harness process as its last stdout line. </summary>
@@ -75,7 +71,6 @@ public static class HarnessRunner
 
     private static readonly ConcurrentDictionary<HarnessLang, LangState> _states = new();
     private static readonly ConcurrentDictionary<string, Lazy<Task<bool>>> _toolProbes = new();
-    private static string? _cmakeExe; // "cmake" from PATH, or the VS-bundled cmake found via vswhere
 
     /// <summary>
     /// Skips the current test when the language's harness sources are absent (a sibling build may not
@@ -92,17 +87,6 @@ public static class HarnessRunner
         switch (lang) {
             case HarnessLang.Rust:
                 Assert.SkipWhen(!await ProbeToolAsync("cargo", "--version"), "cargo (Rust toolchain) is not installed / not on PATH.");
-                break;
-            case HarnessLang.NodeJs:
-                Assert.SkipWhen(!await ProbeToolAsync("node", "--version"), "node is not installed / not on PATH.");
-                Assert.SkipWhen(!await ProbeNpmAsync(), "npm is not installed / not on PATH.");
-                Assert.SkipWhen(!await ProbeToolAsync("cargo", "--version"), "cargo is required to build the Node.js native module.");
-                break;
-            case HarnessLang.Cpp:
-                Assert.SkipWhen(
-                    await ResolveCMakeAsync() == null,
-                    "cmake is not installed (not on PATH, and no Visual Studio-bundled cmake was found via vswhere).");
-                Assert.SkipWhen(!await ProbeToolAsync("cargo", "--version"), "cargo is required to build velopack_libc.");
                 break;
         }
     }
@@ -153,8 +137,6 @@ public static class HarnessRunner
     {
         string[] required = lang switch {
             HarnessLang.Rust => new[] { Path.Combine("rust", "Cargo.toml"), Path.Combine("rust", "src", "main.rs") },
-            HarnessLang.NodeJs => new[] { Path.Combine("nodejs", "harness.mjs"), Path.Combine("nodejs", "package.json") },
-            HarnessLang.Cpp => new[] { Path.Combine("cpp", "main.cpp"), Path.Combine("cpp", "CMakeLists.txt") },
             _ => Array.Empty<string>(),
         };
         return required.FirstOrDefault(rel => !File.Exists(Path.Combine(HarnessesDir, rel)));
@@ -177,12 +159,6 @@ public static class HarnessRunner
                 switch (lang) {
                     case HarnessLang.Rust:
                         await BuildRustAsync(state, log);
-                        break;
-                    case HarnessLang.NodeJs:
-                        await BuildNodeJsAsync(state, log);
-                        break;
-                    case HarnessLang.Cpp:
-                        await BuildCppAsync(state, log);
                         break;
                     default:
                         throw new InvalidOperationException($"No build recipe for {lang}.");
@@ -221,88 +197,6 @@ public static class HarnessRunner
         state.LaunchWorkDir = Path.GetDirectoryName(exe)!;
     }
 
-    private static async Task BuildNodeJsAsync(LangState state, ILogger log)
-    {
-        var libDir = Path.Combine(RepoRoot, "src", "lib-nodejs");
-        var harnessDir = Path.Combine(HarnessesDir, "nodejs");
-
-        // Build src/lib-nodejs if its compiled output (lib/index.js + native module) is missing or stale.
-        var libIndex = Path.Combine(libDir, "lib", "index.js");
-        var srcIndex = Path.Combine(libDir, "src", "index.ts");
-        var nativeDir = Path.Combine(libDir, "lib", "native");
-        var nodeModules = Directory.Exists(nativeDir) ? Directory.GetFiles(nativeDir, "*.node") : Array.Empty<string>();
-        // The native module is stale when any Rust source feeding it (the nodeffi crate or lib-rust
-        // itself) is newer than the newest built *.node file.
-        var newestNodeModule = nodeModules.Length == 0 ? DateTime.MinValue : nodeModules.Max(File.GetLastWriteTimeUtc);
-        var newestNativeSource = new[] {
-            Path.Combine(libDir, "velopack_nodeffi", "src"),
-            Path.Combine(RepoRoot, "src", "lib-rust", "src"),
-        }.SelectMany(d => Directory.Exists(d) ? Directory.GetFiles(d, "*", SearchOption.AllDirectories) : Array.Empty<string>())
-            .Select(File.GetLastWriteTimeUtc)
-            .DefaultIfEmpty(DateTime.MinValue)
-            .Max();
-        var libStale = !File.Exists(libIndex)
-            || nodeModules.Length == 0
-            || (File.Exists(srcIndex) && File.GetLastWriteTimeUtc(srcIndex) > File.GetLastWriteTimeUtc(libIndex))
-            || newestNativeSource > newestNodeModule;
-
-        if (libStale) {
-            if (!Directory.Exists(Path.Combine(libDir, "node_modules"))) {
-                await ExecNpmCheckedAsync(new[] { "ci" }, libDir, log, "npm-ci-libnodejs");
-            }
-
-            // 'npm run dev' = cargo build -p velopack_nodeffi -p velopack_bins + tsc + copy-lib.js
-            await ExecNpmCheckedAsync(new[] { "run", "dev" }, libDir, log, "npm-run-dev-libnodejs");
-        } else {
-            log.LogInformation("src/lib-nodejs is already built; skipping npm run dev.");
-        }
-
-        // Install the harness's file: dependency on src/lib-nodejs.
-        await ExecNpmCheckedAsync(new[] { "install", "--no-audit", "--no-fund" }, harnessDir, log, "npm-install-harness");
-
-        state.LaunchFile = "node";
-        state.LaunchPrefixArgs = new[] { "harness.mjs" };
-        state.LaunchWorkDir = harnessDir;
-    }
-
-    private static async Task BuildCppAsync(LangState state, ILogger log)
-    {
-        var cmake = await ResolveCMakeAsync() ?? throw new ToolchainMissingException("cmake could not be resolved (PATH or vswhere).");
-        await ExecCheckedAsync("cargo", new[] { "build", "-p", "velopack_libc" }, RepoRoot, null, log, BuildTimeout, "cargo-libc");
-
-        var srcDir = Path.Combine(HarnessesDir, "cpp");
-        var buildDir = Path.Combine(ObjDir, "cpp-build");
-        Directory.CreateDirectory(buildDir);
-
-        var libcDir = Path.Combine(RepoRoot, "target", "debug");
-        var configureArgs = new[] { "-S", srcDir, "-B", buildDir, $"-DVELOPACK_LIBC_DIR={libcDir}" };
-        try {
-            await ExecCheckedAsync(cmake, configureArgs, RepoRoot, null, log, BuildTimeout, "cmake-configure");
-        } catch (Exception ex) {
-            // The first configure does a FetchContent git clone (nlohmann/json) which can fail transiently.
-            log.LogWarning("cmake configure failed ({Message}); retrying once...", Truncate(ex.Message, 500));
-            await ExecCheckedAsync(cmake, configureArgs, RepoRoot, null, log, BuildTimeout, "cmake-configure-retry");
-        }
-
-        await ExecCheckedAsync(
-            cmake,
-            new[] { "--build", buildDir, "--config", "Debug" },
-            RepoRoot, null, log, BuildTimeout, "cmake-build");
-
-        // Generators differ: multi-config (VS) puts harness(.exe) in buildDir/Debug (matching
-        // --config Debug above), single-config generators put it directly in buildDir. Check those
-        // two locations deterministically first; only then fall back to a recursive search ordered
-        // by newest write time, so a stale exe from a leftover config subdir (e.g. an old
-        // Release/harness.exe in the cached build dir) can never shadow the one we just built.
-        var exeName = OperatingSystem.IsWindows() ? "harness.exe" : "harness";
-        var exe = new[] { Path.Combine(buildDir, "Debug", exeName), Path.Combine(buildDir, exeName) }.FirstOrDefault(File.Exists)
-            ?? Directory.GetFiles(buildDir, exeName, SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-        if (exe == null)
-            throw new Exception($"cmake build succeeded but '{exeName}' was not found under '{buildDir}'.");
-        state.LaunchFile = exe;
-        state.LaunchWorkDir = Path.GetDirectoryName(exe)!; // dll/so is copied next to the exe by CMakeLists
-    }
-
     // ---- process plumbing ----------------------------------------------------------------------
 
     private static Task<bool> ProbeToolAsync(string tool, string arg)
@@ -317,72 +211,6 @@ public static class HarnessRunner
                     return false;
                 }
             })).Value;
-    }
-
-    private static Task<bool> ProbeNpmAsync()
-    {
-        return _toolProbes.GetOrAdd(
-            "npm --version",
-            _ => new Lazy<Task<bool>>(async () => {
-                try {
-                    var (file, args) = NpmCommand(new[] { "--version" });
-                    var res = await ExecAsync(file, args, RepoRoot, null, NullLogger.Instance, ProbeTimeout, "probe-npm");
-                    return res.ExitCode == 0;
-                } catch {
-                    return false;
-                }
-            })).Value;
-    }
-
-    /// <summary>
-    /// Resolves cmake: PATH first, then (Windows) the Visual Studio-bundled cmake via vswhere — cmake
-    /// is often installed as a VS component without being added to PATH.
-    /// </summary>
-    private static async Task<string?> ResolveCMakeAsync()
-    {
-        if (_cmakeExe != null)
-            return _cmakeExe;
-
-        if (await ProbeToolAsync("cmake", "--version")) {
-            _cmakeExe = "cmake";
-            return _cmakeExe;
-        }
-
-        if (OperatingSystem.IsWindows()) {
-            var vswhere = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-                "Microsoft Visual Studio", "Installer", "vswhere.exe");
-            if (File.Exists(vswhere)) {
-                try {
-                    var res = await ExecAsync(
-                        vswhere,
-                        new[] { "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.CMake.Project", "-find", "**/cmake.exe" },
-                        RepoRoot, null, NullLogger.Instance, ProbeTimeout, "vswhere-cmake");
-                    var found = res.StdOut
-                        .Split('\n')
-                        .Select(l => l.Trim())
-                        .FirstOrDefault(l => l.Length > 0 && File.Exists(l));
-                    if (res.ExitCode == 0 && found != null) {
-                        _cmakeExe = found;
-                        return _cmakeExe;
-                    }
-                } catch { /* fall through to null */ }
-            }
-        }
-
-        return null;
-    }
-
-    // npm is a .cmd shim on Windows and cannot be started directly with UseShellExecute=false.
-    private static (string File, string[] Args) NpmCommand(string[] args)
-        => OperatingSystem.IsWindows()
-            ? ("cmd.exe", new[] { "/c", "npm" }.Concat(args).ToArray())
-            : ("npm", args);
-
-    private static async Task ExecNpmCheckedAsync(string[] args, string workDir, ILogger log, string label)
-    {
-        var (file, fullArgs) = NpmCommand(args);
-        await ExecCheckedAsync(file, fullArgs, workDir, null, log, BuildTimeout, label);
     }
 
     private static async Task ExecCheckedAsync(

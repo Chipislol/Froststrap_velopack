@@ -44,14 +44,6 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ./packages
 
-      - name: Download lib-nodejs
-        uses: actions/download-artifact@v8
-        with:
-          name: lib-nodejs
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./lib-nodejs
-
       - name: Download lib-rust
         uses: actions/download-artifact@v8
         with:
@@ -59,20 +51,6 @@ jobs:
           run-id: ${{ github.event.inputs.workflow_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ./lib-rust
-
-      - name: Download lib-c
-        uses: actions/download-artifact@v8
-        with:
-          name: lib-c
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./lib-c-files
-
-      - name: Create lib-c zip package
-        working-directory: ./lib-c-files
-        run: |
-          mkdir -p ../lib-c
-          zip -r ../lib-c/velopack_libc_$PKG_VERSION.zip .
 
       - uses: actions/checkout@v7
         with:
@@ -204,9 +182,7 @@ jobs:
           # Upload artifacts
           Write-Host "Uploading artifacts..."
           gh release upload $currentTag (get-item ../packages/*.nupkg)
-          gh release upload $currentTag (get-item ../lib-nodejs/*.tgz)
           gh release upload $currentTag (get-item ../lib-rust/*.crate)
-          gh release upload $currentTag (get-item ../lib-c/*.zip)
 
   publish-nuget:
     needs: release
@@ -231,29 +207,6 @@ jobs:
           for f in packages/*.nupkg; do
             dotnet nuget push "$f" -k ${{ steps.login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
           done
-
-  publish-npm:
-    needs: release
-    runs-on: ubuntu-latest
-    env:
-      PKG_VERSION: ${{ needs.release.outputs.pkg_version }}
-    steps:
-      - name: Download NPM package
-        uses: actions/download-artifact@v8
-        with:
-          name: lib-nodejs
-          run-id: ${{ github.event.inputs.workflow_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ./lib-nodejs
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Publish NPM Package
-        working-directory: ./lib-nodejs
-        run: npm publish velopack-$PKG_VERSION.tgz --access public --tag latest --provenance
 
   publish-crate:
     needs: release

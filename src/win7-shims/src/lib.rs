@@ -1,6 +1,6 @@
 //! Windows 7 support for our own final artifacts built on the regular `*-pc-windows-msvc` targets: the exes
 //! (update/setup/stub/testapp) and velopack_wix.dll, which our MSI loads. Never link this into a library that end users
-//! link or load themselves (velopack_libc, velopack_nodeffi).
+//! link or load themselves.
 //!
 //! On those targets std assumes Windows 10 and statically imports five functions Windows 7 does not have:
 //! `WaitOnAddress`/`WakeByAddressSingle`/`WakeByAddressAll` (api-ms-win-core-synch-l1-2-0.dll, used by every std

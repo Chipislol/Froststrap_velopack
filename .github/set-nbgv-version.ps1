@@ -24,12 +24,7 @@ Write-Host "Setting version to $semverVersion"
 $lockPath = Join-Path $scriptDir "Cargo.lock"
 (Get-Content $lockPath -Raw) -replace '"0\.0\.0-local"', "`"$semverVersion`"" | Set-Content $lockPath -NoNewline
 
-# setting nodejs version
-Set-Location "$scriptDir/src/lib-nodejs"
-npm version $semverVersion --no-git-tag-version
-
 # copying README.md
-Copy-Item -Path "$scriptDir/src/README_NUGET.md" -Destination "$scriptDir/src/lib-nodejs/README.md" -Force
 Copy-Item -Path "$scriptDir/src/README_NUGET.md" -Destination "$scriptDir/src/lib-rust/README.md" -Force
 
 Set-Location $originalLocation
