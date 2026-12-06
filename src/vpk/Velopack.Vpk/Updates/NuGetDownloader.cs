@@ -29,8 +29,8 @@ public class NuGetDownloader
 
     public async Task<IPackageSearchMetadata> GetPackageMetadata(string packageName, string? version, CancellationToken cancellationToken)
     {
-        PackageMetadataResource packageMetadataResource = _sourceRepository.GetResource<PackageMetadataResource>();
-        FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>();
+        PackageMetadataResource packageMetadataResource = GetRequiredResource<PackageMetadataResource>();
+        FindPackageByIdResource packageByIdResource = GetRequiredResource<FindPackageByIdResource>();
         IPackageSearchMetadata? package = null;
 
         var prerelease = version?.Equals("pre", StringComparison.InvariantCultureIgnoreCase) == true;
@@ -48,7 +48,8 @@ public class NuGetDownloader
             // resolve version ranges and wildcards
             var versions = await packageByIdResource.GetAllVersionsAsync(packageName, _sourceCacheContext, _logger, cancellationToken)
                 .ConfigureAwait(false);
-            var resolved = versions.FindBestMatch(VersionRange.Parse(version), version => version);
+            var resolved = versions.FindBestMatch(VersionRange.Parse(version), version => version)
+                ?? throw new Exception($"No version of {packageName} on NuGet.org matches '{version}'");
 
             // get exact version
             var packageIdentity = new PackageIdentity(packageName, resolved);
@@ -66,10 +67,16 @@ public class NuGetDownloader
 
     public async Task DownloadPackageToStream(IPackageSearchMetadata package, Stream targetStream, CancellationToken cancellationToken)
     {
-        FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>();
+        FindPackageByIdResource packageByIdResource = GetRequiredResource<FindPackageByIdResource>();
         await packageByIdResource
             .CopyNupkgToStreamAsync(package.Identity.Id, package.Identity.Version, targetStream, _sourceCacheContext, _logger, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private T GetRequiredResource<T>() where T : class, INuGetResource
+    {
+        return _sourceRepository.GetResource<T>()
+            ?? throw new InvalidOperationException($"NuGet source {_packageSource.Name} does not provide {typeof(T).Name}");
     }
 
     public async Task DownloadPackageToStream(string packageName, string? version, Stream targetStream, CancellationToken cancellationToken)

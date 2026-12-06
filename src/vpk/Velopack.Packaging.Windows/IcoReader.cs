@@ -1,3 +1,4 @@
+#nullable enable
 using System.Buffers.Binary;
 using Microsoft.Extensions.Logging;
 using Velopack.Core;
