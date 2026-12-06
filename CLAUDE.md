@@ -217,6 +217,15 @@ cross-language type generator were removed.
   `vpk pack` on macOS takes the arch from `--runtime osx-x64|osx-arm64`, otherwise from the main executable's Mach-O header
   (`BinDetect.GetMachOArchitecture`); a universal main executable needs an explicit `--runtime`. Inside the app bundle the
   binary is still named `UpdateMac`, so locators are unchanged.
+- **Update binary size** (they ship inside every app, so size matters):
+  - Release profile uses `panic = "abort"` and `strip = true` on top of `opt-level = "z"`/LTO. Nothing catches panics;
+    `log-panics` still logs them.
+  - `regex-lite` instead of `regex` (ASCII-only matching; the patterns are version/filename patterns).
+  - `zip` uses only `deflate-flate2-zlib-rs` (no zopfli compressor).
+  - Measured but not worth it: `opt-level = "s"` (larger), slimming clap features, making `ureq` optional (LTO already
+    drops the HTTP/TLS stack from UpdateMac/UpdateNix; only Windows Setup downloads runtimes).
+  - Remaining big contributors: std, the xdialog GUI stack (winit/accesskit/renderer) and the 40 embedded `locales/*.ftl`
+    (~600 KB). All 40 locales are kept on purpose.
 - **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
 
 ## Key Conventions

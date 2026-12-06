@@ -39,10 +39,10 @@ xml = "1.4"
 glob = "0.3"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0" }
-zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 thiserror = "2.0"
 lazy_static = "1.5"
-regex = "1.13"
+regex-lite = "0.1"
 normpath = "1.5"
 bitflags = "2.13"
 rand = "0.10"
@@ -97,7 +97,8 @@ lto = true               # link-time optimization
 debug = false            # disable debug info
 debug-assertions = false # disable debug assertions
 overflow-checks = false  # disable overflow checks
-panic = "unwind"         # unwind on panic
+panic = "abort"          # abort on panic (no unwind tables)
 incremental = false      # disable incremental compilation
 codegen-units = 1        # compile all code into a single unit
 rpath = false            # disable rpath
+strip = true             # strip symbols

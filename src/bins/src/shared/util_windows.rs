@@ -1,5 +1,5 @@
 use anyhow::{bail, Result};
-use regex::Regex;
+use regex_lite::Regex;
 use semver::Version;
 use std::{
     collections::HashMap,

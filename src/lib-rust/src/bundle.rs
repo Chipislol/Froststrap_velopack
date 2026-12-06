@@ -9,7 +9,7 @@ use std::{
     rc::Rc,
 };
 
-use regex::Regex;
+use regex_lite::Regex;
 use semver::Version;
 use xml::reader::XmlEvent;
 use xml::EventReader;

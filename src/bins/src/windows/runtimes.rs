@@ -1,6 +1,6 @@
 use crate::{shared as util, shared::runtime_arch::RuntimeArch};
 use anyhow::{anyhow, bail, Result};
-use regex::Regex;
+use regex_lite::Regex;
 use std::process::Command as Process;
 use std::{collections::HashMap, fs, path::Path};
 use velopack::download;

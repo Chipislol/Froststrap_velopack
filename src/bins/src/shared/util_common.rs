@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
 use rand::distr::{Alphanumeric, SampleString};
-use regex::Regex;
+use regex_lite::Regex;
 use std::{path::Path, thread, time::Duration};
 use velopack::process;
 
