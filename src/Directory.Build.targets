@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project>
 
-  <PropertyGroup Condition=" '$(VelopackPackageId)' != '' ">
+  <PropertyGroup Condition=" '$(VelopackPackageId)' != '' and '$(VelopackEmbedded)' != 'true' ">
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <Copyright>Copyright © Velopack Ltd. All rights reserved.</Copyright>
     <Authors>Velopack Ltd;Caelan Sayler;Kevin Bost</Authors>
@@ -26,7 +26,7 @@
     <DebugSymbols>true</DebugSymbols>
   </PropertyGroup>
 
-  <ItemGroup Condition=" '$(VelopackPackageId)' != '' ">
+  <ItemGroup Condition=" '$(VelopackPackageId)' != '' and '$(VelopackEmbedded)' != 'true' ">
     <None Include="$(MSBuildThisFileDirectory)..\artwork\Velopack_200.png" Pack="true" PackagePath="\" />
     <None Include="$(MSBuildThisFileDirectory)README_NUGET.md" Pack="true" PackagePath="\" />
   </ItemGroup>
@@ -38,22 +38,23 @@
       <None Include="$(MSBuildThisFileDirectory)..\artwork\DefaultApp.png" Pack="true" PackagePath="vendor" />
     </ItemGroup>
     <ItemGroup Condition=" '$(PackRustAssets)' == 'true' ">
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\update.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\setup.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\stub.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\update_x64.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\setup_x64.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\stub_x64.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\update_arm64.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\setup_arm64.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\stub_arm64.exe" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateMac" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateNix_x64" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateNix_arm64" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateNix_arm" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\velopack_wix_x86.dll" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\velopack_wix_x64.dll" Pack="true" PackagePath="vendor" />
-      <None Include="$(MSBuildThisFileDirectory)..\target\release\velopack_wix_arm64.dll" Pack="true" PackagePath="vendor" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\update.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\update.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\setup.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\setup.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\stub.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\stub.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\update_x64.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\update_x64.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\setup_x64.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\setup_x64.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\stub_x64.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\stub_x64.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\update_arm64.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\update_arm64.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\setup_arm64.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\setup_arm64.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\stub_arm64.exe" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\stub_arm64.exe')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateMac_x64" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\UpdateMac_x64')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateMac_arm64" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\UpdateMac_arm64')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateNix_x64" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\UpdateNix_x64')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateNix_arm64" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\UpdateNix_arm64')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\UpdateNix_arm" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\UpdateNix_arm')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\velopack_wix_x86.dll" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\velopack_wix_x86.dll')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\velopack_wix_x64.dll" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\velopack_wix_x64.dll')" />
+      <None Include="$(MSBuildThisFileDirectory)..\target\release\velopack_wix_arm64.dll" Pack="true" PackagePath="vendor" Condition="Exists('$(MSBuildThisFileDirectory)..\target\release\velopack_wix_arm64.dll')" />
     </ItemGroup>
   </Target>
 

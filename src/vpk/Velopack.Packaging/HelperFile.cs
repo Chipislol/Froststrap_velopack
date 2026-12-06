@@ -42,7 +42,13 @@ public static class HelperFile
                 _ => throw new PlatformNotSupportedException($"Update binary is not available for this platform ({target}).")
             };
         case RuntimeOs.OSX:
-            return FindHelperFile("UpdateMac");
+            // One single-architecture binary per arch (no universal lipo binary).
+            return target.Architecture switch {
+                RuntimeCpu.arm64 => FindHelperFile("UpdateMac_arm64"),
+                RuntimeCpu.x64 => FindHelperFile("UpdateMac_x64"),
+                _ => throw new PlatformNotSupportedException(
+                    $"Update binary is not available for this platform ({target}). Specify --runtime osx-x64 or osx-arm64."),
+            };
 #endif
         }
 

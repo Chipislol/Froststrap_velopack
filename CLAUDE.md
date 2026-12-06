@@ -203,6 +203,25 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 
 **TestVelopackLocator** (C# only): Mock locator for unit tests — all properties throw unless explicitly set in the constructor.
 
+## Fork-specific setup
+
+This is a hard fork. Releases are GitHub releases only (no NuGet, npm, crates.io or PyPI publishing).
+- **Embedded mode:** when `.git/HEAD` doesn't exist (submodule checkout or a plain source tree, e.g. nix),
+  `src/Directory.Build.props` sets `VelopackEmbedded=true`:
+  - NBGV reads the version from `version.json` without git (`NBGV_GitEngine=Disabled`).
+  - SourceLink is skipped and no NuGet package is generated.
+  - `lib-csharp` builds only `net11.0`.
+  - To pack from such a checkout anyway, pass `-p:VelopackEmbedded=false`.
+- **Releases:** `.github/workflows/github-release.yml` (manual):
+  - Builds the update binaries: Windows x86/x64 (+ `velopack_wix` dll), `UpdateMac_x64`, `UpdateMac_arm64`, `UpdateNix_x64`, `UpdateNix_arm64`.
+  - Packs them into `vpk.<ver>.nupkg`. Only binaries that were built are packed (`Exists` conditions in `Directory.Build.targets`).
+  - Publishes the `vpk` and `Velopack` nupkgs to a release tagged `v<ver>`; the `v` prefix avoids clashing with upstream's plain version tags.
+- **macOS update binary is per-architecture** (no universal/lipo binary): vendor has `UpdateMac_x64` and `UpdateMac_arm64`.
+  `vpk pack` on macOS takes the arch from `--runtime osx-x64|osx-arm64`, otherwise from the main executable's Mach-O header
+  (`BinDetect.GetMachOArchitecture`); a universal main executable needs an explicit `--runtime`. Inside the app bundle the
+  binary is still named `UpdateMac`, so locators are unchanged.
+- **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
+
 ## Key Conventions
 
 - **Do not `cd` to the repo root** — you are already there. Never prefix commands with `cd /c/Source/velopack &&`. You may `cd` into a subdirectory only if genuinely needed.
@@ -211,7 +230,7 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Assembly signing**: All assemblies signed with `src/Velopack.snk`.
 - **Build output**: Goes to `build/{Configuration}/{TargetFramework}/` (not default `bin/`).
 - **Rust output**: `target/debug/` or `target/release/`.
-- **Main branch**: `develop` (not `main`/`master`). Releases from `master`.
+- **Main branch**: `develop` (not `main`/`master`). Upstream releases from `master`; this fork releases from `develop` (see above).
 - **Nullable reference types**: Enabled across all C# projects.
 - **C# lang version**: `latest`.
 - **Max line length**: 150 characters (C# and Rust).

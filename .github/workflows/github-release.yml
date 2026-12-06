@@ -1,0 +1,153 @@
+name: GitHub Release
+
+# Builds the update binaries, packs them into the vpk tool package, and publishes
+# vpk + the Velopack library as nupkgs on a GitHub release tagged v<version>.
+# Consumers install vpk from that release rather than from NuGet.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # bin_suffix must match what Velopack.Packaging expects in the vendor dir.
+          # vpk falls back to the x86 binaries when --runtime has no architecture.
+          - target: x86
+            rust_target: i686-pc-windows-msvc
+            bin_suffix: ""
+          - target: x64
+            rust_target: x86_64-pc-windows-msvc
+            bin_suffix: "_x64"
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup Job Environment
+        uses: ./.github/actions/job-setup
+        with:
+          rust-cache: true
+      - name: Build (${{ matrix.target }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup target add ${{ matrix.rust_target }}
+          cargo build --locked --release --target ${{ matrix.rust_target }} -p velopack_bins -p velopack_wix --features velopack_bins/windows
+          out=target/${{ matrix.rust_target }}/release
+          mkdir artifacts
+          cp $out/update.exe artifacts/update${{ matrix.bin_suffix }}.exe
+          cp $out/setup.exe artifacts/setup${{ matrix.bin_suffix }}.exe
+          cp $out/stub.exe artifacts/stub${{ matrix.bin_suffix }}.exe
+          cp $out/velopack_wix.dll artifacts/velopack_wix_${{ matrix.target }}.dll
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rust-windows-${{ matrix.target }}
+          path: artifacts/*
+          retention-days: 1
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x64
+            rust_target: x86_64-unknown-linux-musl
+          - target: arm64
+            rust_target: aarch64-unknown-linux-musl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup Job Environment
+        uses: ./.github/actions/job-setup
+      - name: Install cross
+        run: |
+          curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+          cargo binstall -y cross
+      - name: Build (${{ matrix.target }})
+        run: |
+          cross build --locked --release --target ${{ matrix.rust_target }} -p velopack_bins --bin update
+          mkdir artifacts
+          cp target/${{ matrix.rust_target }}/release/update artifacts/UpdateNix_${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rust-linux-${{ matrix.target }}
+          path: artifacts/*
+          retention-days: 1
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x64
+            rust_target: x86_64-apple-darwin
+          - target: arm64
+            rust_target: aarch64-apple-darwin
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup Job Environment
+        uses: ./.github/actions/job-setup
+        with:
+          rust-cache: true
+      - name: Build UpdateMac_${{ matrix.target }}
+        run: |
+          rustup target add ${{ matrix.rust_target }}
+          cargo build --locked --release --target ${{ matrix.rust_target }} -p velopack_bins --bin update
+          mkdir artifacts
+          cp target/${{ matrix.rust_target }}/release/update artifacts/UpdateMac_${{ matrix.target }}
+          file artifacts/UpdateMac_${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rust-macos-${{ matrix.target }}
+          path: artifacts/*
+          retention-days: 1
+
+  release:
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup Job Environment
+        uses: ./.github/actions/job-setup
+        with:
+          dotnet: true
+      - uses: actions/download-artifact@v8
+        with:
+          path: target/release
+          pattern: rust-*
+          merge-multiple: true
+      - name: Pack vpk and Velopack
+        run: |
+          chmod +x target/release/UpdateMac_* target/release/UpdateNix_*
+          ls -la target/release
+          dotnet build src/vpk/Velopack.Vpk/Velopack.Vpk.csproj -c Release /p:PackRustAssets=true /p:ContinuousIntegrationBuild=true
+          dotnet build src/lib-csharp/Velopack.csproj -c Release /p:ContinuousIntegrationBuild=true
+          ls -la build/Release/*.nupkg
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$NBGV_NuGetPackageVersion"
+          gh release create "v$version" \
+            --target "$GITHUB_SHA" \
+            --title "v$version" \
+            --notes "Velopack $version built from $GITHUB_SHA." \
+            build/Release/vpk.$version.nupkg \
+            build/Release/Velopack.$version.nupkg

@@ -25,6 +25,33 @@ public class BinDetect
         }
     }
 
+    private const uint CPU_TYPE_X86_64 = 0x01000007;
+    private const uint CPU_TYPE_ARM64 = 0x0100000C;
+
+    /// <summary>
+    /// The CPU architecture of a thin 64-bit Mach-O image, or <see cref="RuntimeCpu.Unknown"/> for
+    /// universal (fat) binaries, other architectures and non-Mach-O files.
+    /// </summary>
+    public static RuntimeCpu GetMachOArchitecture(string filePath)
+    {
+        using BinaryReader reader = new BinaryReader(File.OpenRead(filePath));
+        if (reader.BaseStream.Length < 8)
+            return RuntimeCpu.Unknown;
+
+        uint magic = reader.ReadUInt32();
+        uint cpuType = reader.ReadUInt32();
+        if (magic == (uint) MagicMachO.MH_CIGAM_64)
+            cpuType = System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(cpuType);
+        else if (magic != (uint) MagicMachO.MH_MAGIC_64)
+            return RuntimeCpu.Unknown;
+
+        return cpuType switch {
+            CPU_TYPE_X86_64 => RuntimeCpu.x64,
+            CPU_TYPE_ARM64 => RuntimeCpu.arm64,
+            _ => RuntimeCpu.Unknown,
+        };
+    }
+
     // First four bytes of valid ELF, as defined in https://github.com/torvalds/linux/blob/aae703b/include/uapi/linux/elf.h
     //    0x7f (DEL), 'E', 'L', 'F'
     private static ReadOnlySpan<byte> ElfMagic => "\u007f"u8 + "ELF"u8;

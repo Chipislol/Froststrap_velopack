@@ -33,9 +33,17 @@
     <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
 
+  <!-- Embedded in another repo as a submodule (.git is a file) or built from a plain source tree (nix):
+       there's no usable git history, so take the version straight from version.json, skip SourceLink,
+       and only build what the host app needs. -->
+  <PropertyGroup Condition=" !Exists('$(MSBuildThisFileDirectory)..\.git\HEAD') ">
+    <VelopackEmbedded>true</VelopackEmbedded>
+    <NBGV_GitEngine>Disabled</NBGV_GitEngine>
+  </PropertyGroup>
+
   <ItemGroup Condition=" '$(MSBuildProjectExtension)'=='.csproj' ">
     <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404" PrivateAssets="All"/>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404" PrivateAssets="All" Condition=" '$(VelopackEmbedded)' != 'true' " />
   </ItemGroup>
 
 </Project>

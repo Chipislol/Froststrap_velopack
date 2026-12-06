@@ -46,6 +46,18 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
 
         var structure = new OsxStructureBuilder(dir.FullName);
         var macosdir = structure.MacosDirectory;
+        if (!Options.TargetRuntime.HasArchitecture) {
+            var arch = BinDetect.GetMachOArchitecture(MainExePath);
+            if (arch == RuntimeCpu.Unknown) {
+                throw new UserInfoException(
+                    $"Could not detect the architecture of '{MainExePath}' (universal or unsupported binary). " +
+                    "Specify it with --runtime osx-x64 or --runtime osx-arm64.");
+            }
+
+            Log.Info($"Detected {arch} main executable, packaging the {arch} update binary.");
+            Options.TargetRuntime.Architecture = arch;
+        }
+
         File.Copy(HelperFile.GetUpdatePath(Options.TargetRuntime, Log), Path.Combine(macosdir, "UpdateMac"), true);
 
         foreach (var f in Directory.GetFiles(macosdir, "*", SearchOption.AllDirectories)) {
