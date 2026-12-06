@@ -100,6 +100,8 @@ public class OsxBuildTools
 
         // create postinstall scripts to open app after install
         // https://stackoverflow.com/questions/35619036/open-app-after-installation-from-pkg-file-in-mac
+        // The installer writes the bundle as root; hand it to the installing user so later updates can swap
+        // the bundle without asking for admin rights (skipped for headless/root installs, e.g. MDM).
         var postinstall = Path.Combine(tmpScripts, "postinstall");
         File.WriteAllText(
             postinstall,
@@ -107,6 +109,9 @@ public class OsxBuildTools
             #!/bin/sh
             rm -rf /tmp/velopack/{appId}
             sudo -u "$USER" rm -rf ~/Library/Caches/velopack/{appId}
+            if [ -n "$USER" ] && [ "$USER" != "root" ]; then
+                chown -R "$USER:$(id -gn "$USER")" "$2/{bundleName}"
+            fi
             sudo -u "$USER" env VELOPACK_FIRSTRUN=1 open "$2/{bundleName}/"
             exit 0
             """);

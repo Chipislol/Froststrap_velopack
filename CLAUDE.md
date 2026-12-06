@@ -217,6 +217,9 @@ cross-language type generator were removed.
   `vpk pack` on macOS takes the arch from `--runtime osx-x64|osx-arm64`, otherwise from the main executable's Mach-O header
   (`BinDetect.GetMachOArchitecture`); a universal main executable needs an explicit `--runtime`. Inside the app bundle the
   binary is still named `UpdateMac`, so locators are unchanged.
+- **macOS `.pkg` installs are user-owned:** the pkg `postinstall` (`OsxBuildTools.cs`) chowns the installed `.app` to the
+  installing user (skipped when `$USER` is empty or root, e.g. MDM). pkgbuild writes the bundle as root, which made every
+  update fail the bundle swap and fall back to the osascript admin prompt.
 - **Update binary size** (they ship inside every app, so size matters):
   - Release profile uses `panic = "abort"` and `strip = true` on top of `opt-level = "z"`/LTO. Nothing catches panics;
     `log-panics` still logs them.
