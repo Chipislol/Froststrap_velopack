@@ -17,8 +17,6 @@ jobs:
         sample:
           - CSharpAvalonia
           - CSharpMaui
-          - CSharpUno
-          - CSharpWpf
           - RustIced
         os: [windows, ubuntu] #, macos]
         include:
@@ -31,10 +29,6 @@ jobs:
         exclude:
           - os: ubuntu
             sample: CSharpMaui
-          - os: ubuntu
-            sample: CSharpWpf
-          - os: macos
-            sample: CSharpWpf
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7

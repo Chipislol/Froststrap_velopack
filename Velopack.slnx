@@ -2,7 +2,6 @@
   <Folder Name="/samples/">
     <File Path="samples/Directory.Build.targets" />
     <Project Path="samples/CSharpAvalonia/CSharpAvalonia.csproj" />
-    <Project Path="samples/CSharpWpf/CSharpWpf.csproj" />
   </Folder>
   <Folder Name="/SolutionLevel/">
     <File Path=".editorconfig" />

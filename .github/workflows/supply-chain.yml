@@ -42,6 +42,12 @@ jobs:
           CODE: ${{ steps.audit.outputs.code }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # Forks may have issues disabled (gh issue fails there): put the report in the job summary instead
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != "true" ]; then
+            echo "Issues are disabled on $GITHUB_REPOSITORY; writing the report to the job summary"
+            if [ -f "$RUNNER_TEMP/report.md" ]; then cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+            exit 0
+          fi
           issue=$(gh issue list --label supply-chain --state open --limit 1 --json number --jq '.[0].number // empty')
           if [ "$CODE" = "1" ]; then
             printf '\n\nLast audited by %s\n' "$RUN_URL" >> "$RUNNER_TEMP/report.md"

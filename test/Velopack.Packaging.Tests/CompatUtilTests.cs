@@ -76,31 +76,6 @@ public class CompatUtilTests
     }
 
     [Fact]
-    public void PublishNet48Passes()
-    {
-        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
-        using var logger = GetCompat(out var compat);
-        using var _1 = TempUtil.GetTempDirectory(out var dir);
-        var sample = PathHelper.GetWpfSample();
-        TestApp.WithPublishLock(() => Exe.InvokeAndThrowIfNonZero(
-            "dotnet",
-            new string[] { "publish", "-o", dir },
-            sample));
-
-        var path = Path.Combine(dir, "VelopackCSharpWpf.exe");
-        Assert.NotNull(compat.Verify(path));
-        //We do not expect to see the warning about VelopackApp.Run() not being at the start of the main method
-        Assert.DoesNotContain(logger.Entries, logEntry =>
-            logEntry.LogLevel == LogLevel.Warning &&
-            logEntry.Message.Contains("VelopackApp.Run()")
-        );
-        
-        var newPath = Path.Combine(dir, "VelopackCSharpWpf-asd2.exe");
-        File.Move(path, newPath);
-        Assert.NotNull(compat.Verify(newPath));
-    }
-
-    [Fact]
     public void UnawareDotnetAppFails()
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");

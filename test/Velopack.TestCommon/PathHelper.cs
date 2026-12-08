@@ -14,9 +14,6 @@ public static class PathHelper
     public static string GetAvaloniaSample()
         => Path.Combine(GetProjectDir(), "samples", "CSharpAvalonia");
 
-    public static string GetWpfSample()
-        => Path.Combine(GetProjectDir(), "samples", "CSharpWpf");
-
     public static string GetVendorLibDir()
         => Path.Combine(GetProjectDir(), "vendor");
 
@@ -74,6 +71,15 @@ public static class PathHelper
 
             if (VelopackRuntimeInfo.IsOSX && File.Exists(GetRustAsset("UpdateMac"))) {
                 return GetRustAsset("UpdateMac");
+            }
+
+            // CI vendors the macOS update binary per architecture (UpdateMac_x64 / UpdateMac_arm64), not as UpdateMac
+            if (VelopackRuntimeInfo.IsOSX) {
+                var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture
+                    == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64";
+                if (File.Exists(GetRustAsset($"UpdateMac_{arch}"))) {
+                    return GetRustAsset($"UpdateMac_{arch}");
+                }
             }
 
             if (!VelopackRuntimeInfo.IsWindows && File.Exists(GetRustAsset("update"))) {

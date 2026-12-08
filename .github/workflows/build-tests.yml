@@ -328,7 +328,9 @@ jobs:
   # Installs and updates the cross-compiled x64 and x86 rust testapp packages on Windows 7. GitHub cannot host a runner
   # on Windows 7, so a Win7 SP1 image (OpenSSH server, SHA-2 updates, user velo/velopack) built by velopack/win7-build
   # boots under QEMU/KVM with -snapshot, so every run starts clean, and the tests drive it over SSH.
+  # The image package is private to the velopack org, so forks' tokens can't pull it: run only upstream.
   win7:
+    if: github.repository_owner == 'velopack'
     runs-on: ubuntu-latest
     env:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
