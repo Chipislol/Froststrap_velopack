@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Result};
 use rand::distr::{Alphanumeric, SampleString};
 use regex_lite::Regex;
-use std::{path::Path, thread, time::Duration};
+use std::{path::Path, sync::LazyLock, thread, time::Duration};
 use velopack::process;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,9 +80,8 @@ pub fn is_dir_empty<P: AsRef<Path>>(path: P) -> bool {
     })
 }
 
-lazy_static! {
-    static ref REGEX_VERSION: Regex = Regex::new(r"^(?P<major>\d+)(\.(?P<minor>\d+))?(\.(?P<build>\d+))?(\.(?P<revision>\d+))?$").unwrap();
-}
+static REGEX_VERSION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?P<major>\d+)(\.(?P<minor>\d+))?(\.(?P<build>\d+))?(\.(?P<revision>\d+))?$").unwrap());
 
 pub fn parse_version(version: &str) -> Result<(u32, u32, u32, u32)> {
     let caps = REGEX_VERSION

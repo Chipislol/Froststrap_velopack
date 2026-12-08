@@ -201,10 +201,7 @@ pub fn test_patch_apply() {
     let p2 = fixtures.join("obs-speed.patch");
 
     fn get_sha1(file: &PathBuf) -> String {
-        let file_bytes = fs::read(file).unwrap();
-        let mut sha1 = sha1_smol::Sha1::new();
-        sha1.update(&file_bytes);
-        sha1.digest().to_string()
+        velopack::misc::calculate_sha1_sha256(file).unwrap().0
     }
 
     let expected_sha1 = get_sha1(&new_file);

@@ -225,6 +225,11 @@ cross-language type generator were removed.
     `log-panics` still logs them.
   - `regex-lite` instead of `regex` (ASCII-only matching; the patterns are version/filename patterns).
   - `zip` uses only `deflate-flate2-zlib-rs` (no zopfli compressor).
+  - `fluent-langneg` is 0.13 (the version `fluent-bundle` already uses) **without** the `cldr` feature: 0.14 pulled in a
+    second ICU 1.x crate stack, and `cldr` on 0.13 adds ~300 KB of likely-subtags data. The one case that data handled
+    for our locales, Traditional Chinese (zh-HK/zh-MO/zh-Hant → zh-TW), is mapped explicitly in `l18n/src/localization.rs`.
+  - No single-use helper crates where std or a few lines do (e.g. `LazyLock` instead of `lazy_static`, our own
+    `format_disk_space` instead of `pretty-bytes-rust`).
   - Measured but not worth it: `opt-level = "s"` (larger), slimming clap features, making `ureq` optional (LTO already
     drops the HTTP/TLS stack from UpdateMac/UpdateNix; only Windows Setup downloads runtimes).
   - Remaining big contributors: std, the xdialog GUI stack (winit/accesskit/renderer) and the 40 embedded `locales/*.ftl`

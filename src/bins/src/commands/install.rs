@@ -6,7 +6,6 @@ use velopack::{bundle::BundleZip, wide_strings::string_to_wide, windows_channel_
 
 use ::windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use anyhow::Result;
-use pretty_bytes_rust::{pretty_bytes, PrettyBytesOptions};
 use std::{
     ffi::OsString,
     fs::{self},
@@ -167,15 +166,16 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
     Ok(())
 }
 
+/// Formats a byte count with decimal (1000-based) units and two decimals, e.g. "832.98 MB".
 fn format_disk_space(bytes: u64) -> String {
-    pretty_bytes(
-        bytes,
-        Some(PrettyBytesOptions {
-            use_1024_instead_of_1000: Some(false),
-            number_of_decimal: Some(2),
-            remove_zero_decimal: Some(false),
-        }),
-    )
+    const UNITS: [&str; 7] = ["B", "kB", "MB", "GB", "TB", "PB", "EB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1000.0 && unit < UNITS.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    format!("{value:.2} {}", UNITS[unit])
 }
 
 #[cfg(test)]

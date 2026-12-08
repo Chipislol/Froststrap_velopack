@@ -8,5 +8,3 @@ pub use velopack_l18n as dialogs;
 
 #[macro_use]
 extern crate log;
-#[macro_use]
-extern crate lazy_static;

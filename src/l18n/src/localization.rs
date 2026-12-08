@@ -10,10 +10,25 @@ static BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
 
 const DEFAULT_LOCALE: (&str, &str) = ("en-US", EN_US_FTL);
 
+/// Whether a locale is Traditional Chinese. fluent-langneg's `cldr` feature (CLDR likely-subtags data) is left out because
+/// it adds ~300 KB to the update binaries, and without it zh-HK, zh-MO and zh-Hant would fall back to Simplified (zh-CN).
+fn is_traditional_chinese(id: &UnicLanguageIdentifier) -> bool {
+    if id.language.as_str() != "zh" {
+        return false;
+    }
+    match id.script.as_ref() {
+        Some(script) => script.as_str() == "Hant",
+        None => matches!(id.region.as_ref().map(|r| r.as_str()), Some("TW" | "HK" | "MO")),
+    }
+}
+
 fn negotiate_locale<'a>(requested: &str, available: &'a [(&'a str, &'a str)], default: (&'a str, &'a str)) -> (&'a str, &'a str) {
-    let requested = convert_vec_str_to_langids_lossy([requested]);
+    let mut requested = convert_vec_str_to_langids_lossy([requested]);
     if requested.is_empty() {
         return default;
+    }
+    if requested.first().is_some_and(is_traditional_chinese) {
+        requested = convert_vec_str_to_langids_lossy(["zh-TW"]);
     }
 
     let tags: Vec<&str> = available.iter().map(|(tag, _)| *tag).collect();
@@ -140,5 +155,17 @@ mod tests {
     fn zh_hk_falls_back_to_zh_tw() {
         let locales: &[(&str, &str)] = &[("en-US", "english"), ("zh-CN", "simplified"), ("zh-TW", "traditional")];
         assert_eq!(negotiate_locale("zh-HK", locales, ("en-US", "english")), ("zh-TW", "traditional"));
+    }
+
+    #[test]
+    fn chinese_script_and_region_pick_simplified_or_traditional() {
+        let locales: &[(&str, &str)] = &[("en-US", "english"), ("zh-CN", "simplified"), ("zh-TW", "traditional")];
+        let default = ("en-US", "english");
+        for tag in ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK", "zh_HK"] {
+            assert_eq!(negotiate_locale(tag, locales, default), ("zh-TW", "traditional"), "{tag}");
+        }
+        for tag in ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-CN", "zh-Hans-HK"] {
+            assert_eq!(negotiate_locale(tag, locales, default), ("zh-CN", "simplified"), "{tag}");
+        }
     }
 }

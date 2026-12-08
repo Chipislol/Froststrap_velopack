@@ -1,6 +1,7 @@
 #![allow(missing_docs)]
 
 use std::io::Cursor;
+use std::sync::LazyLock;
 use std::{
     cell::RefCell,
     fs::{self, File},
@@ -551,11 +552,9 @@ impl EntryNameInfo {
     }
 }
 
-lazy_static::lazy_static! {
-    static ref ENTRY_SUFFIX_FULL: Regex = Regex::new(r"(?i)-full.nupkg$").unwrap();
-    static ref ENTRY_SUFFIX_DELTA: Regex = Regex::new(r"(?i)-delta.nupkg$").unwrap();
-    static ref ENTRY_VERSION_START: Regex = Regex::new(r"[\.-](0|[1-9]\d*)\.(0|[1-9]\d*)($|[^\d])").unwrap();
-}
+static ENTRY_SUFFIX_FULL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)-full.nupkg$").unwrap());
+static ENTRY_SUFFIX_DELTA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)-delta.nupkg$").unwrap());
+static ENTRY_VERSION_START: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\.-](0|[1-9]\d*)\.(0|[1-9]\d*)($|[^\d])").unwrap());
 
 /// Parse a package file path into an EntryNameInfo object. Returns None if couldn't be parsed.
 pub fn parse_package_file_path<P: AsRef<Path>>(path: P) -> Option<EntryNameInfo> {
