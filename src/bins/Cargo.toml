@@ -54,7 +54,6 @@ time.workspace = true
 os_info.workspace = true
 bitflags.workspace = true
 regex-lite.workspace = true
-normpath.workspace = true
 wait-timeout.workspace = true
 log-panics.workspace = true
 zstd.workspace = true
@@ -73,6 +72,7 @@ waitpid-any.workspace = true
 libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+normpath.workspace = true
 velopack_win7_shims.workspace = true
 fs_extra.workspace = true
 memmap2.workspace = true

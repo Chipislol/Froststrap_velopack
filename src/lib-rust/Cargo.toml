@@ -50,6 +50,7 @@ simplelog = { workspace = true, optional = true }
 time = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
+normpath.workspace = true
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Storage",
