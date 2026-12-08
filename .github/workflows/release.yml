@@ -15,6 +15,10 @@ permissions:
   contents: write
   id-token: write
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -66,123 +70,108 @@ jobs:
 
       - name: Generate Release
         working-directory: ./repo
-        shell: pwsh
+        shell: bash
         run: |
-          $ErrorActionPreference = "Stop"
+          set -euo pipefail
 
-          $currentTag = Get-Content -Path "../version.txt" -Raw
-          $currentTag = $currentTag.Trim()
+          current_tag="$(tr -d '[:space:]' < ../version.txt)"
 
           # Get the previous release tag
-          Write-Host "Detecting previous release tag..."
-          $gitTags = git tag --list
+          echo "Detecting previous release tag..."
+          # "<version> <tag> <is prerelease>" for every tag whose version part (before any hyphen) is a plain
+          # dotted version, newest first; other tags are skipped
+          tags="$(git tag --list | while IFS= read -r tag; do
+              version_part="${tag%%-*}"
+              [[ "$version_part" =~ ^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]] || continue
+              [[ "$tag" == *-* ]] && prerelease=1 || prerelease=0
+              printf '%s %s %s\n' "$version_part" "$tag" "$prerelease"
+          done | sort -s -k1,1Vr)"
 
-          $tags = $gitTags | ForEach-Object {
-              $fullTag = $_
-              $isPrerelease = $fullTag -like "*-*"
+          latest_prerelease="$(awk '$3 == 1 { print $2; exit }' <<<"$tags")"
+          latest_stable="$(awk '$3 == 0 { print $2; exit }' <<<"$tags")"
+          latest_overall="$(awk 'NR == 1 { print $2 }' <<<"$tags")"
 
-              if ($isPrerelease) {
-                  # For prerelease versions, extract the version part before the hyphen
-                  $versionPart = $fullTag.Split('-')[0]
-              } else {
-                  $versionPart = $fullTag
-              }
+          if [[ "$current_tag" == *-* ]]; then
+              is_current_prerelease=true
+              release_arg="--prerelease"
+              previous_tag="$latest_overall"
+          else
+              is_current_prerelease=false
+              release_arg="--latest"
+              previous_tag="$latest_stable"
+          fi
 
-              try {
-                  $version = [System.Version]$versionPart
-                  [PSCustomObject]@{
-                      FullTag = $fullTag
-                      Version = $version
-                      IsPrerelease = $isPrerelease
-                  }
-              } catch {
-                  # Skip tags that cannot be parsed into a System.Version
-                  $null
-              }
-          } | Where-Object { $_ -ne $null }
-
-          $isCurrentPrerelease = $currentTag -like "*-*"
-          $latestPrerelease = ($tags | Where-Object { $_.IsPrerelease } | Sort-Object Version -Descending | Select-Object -First 1).FullTag
-          $latestStable = ($tags | Where-Object { -not $_.IsPrerelease } |  Sort-Object Version -Descending | Select-Object -First 1).FullTag
-          $latestOverall = ($tags | Sort-Object Version -Descending | Select-Object -First 1).FullTag
-
-          if ($isCurrentPrerelease) {
-              $releaseArg = "--prerelease"
-              $previousTag = $latestOverall
-          } else {
-              $releaseArg = "--latest"
-              $previousTag = $latestStable
-          }
-
-          Write-Host "Current version is prerelease: $isCurrentPrerelease"
-          Write-Host "Latest prerelease: $latestPrerelease"
-          Write-Host "Latest stable: $latestStable"
-          Write-Host "Latest overall: $latestOverall"
-          Write-Host "---"
-          Write-Host "Current tag: $currentTag"
-          Write-Host "Previous tag: $previousTag"
+          echo "Current version is prerelease: $is_current_prerelease"
+          echo "Latest prerelease: $latest_prerelease"
+          echo "Latest stable: $latest_stable"
+          echo "Latest overall: $latest_overall"
+          echo "---"
+          echo "Current tag: $current_tag"
+          echo "Previous tag: $previous_tag"
 
           # Push the tag to the repository
-          Write-Host "Tagging release commit..."
-          git tag $currentTag
-          git push origin $currentTag
+          echo "Tagging release commit..."
+          git tag "$current_tag"
+          git push origin "$current_tag"
 
           # Generate release notes
-          Write-Host "Generating release notes..."
-          $headers = @{
-              "Authorization" = "Bearer ${{ github.token }}"
-              "Accept" = "application/vnd.github.v3+json"
-          }
-          $body = @{
-              "tag_name" = "$currentTag"
-              "previous_tag_name" = "$previousTag"
-          } | ConvertTo-Json
-          $apiUrl = "https://api.github.com/repos/velopack/velopack/releases/generate-notes"
-          $response = Invoke-RestMethod -Uri $apiUrl -Method Post -Headers $headers -Body $body -ContentType 'application/json'
+          echo "Generating release notes..."
+          gh api --method POST repos/velopack/velopack/releases/generate-notes \
+              -f tag_name="$current_tag" -f previous_tag_name="$previous_tag" > ../release-notes.json
+          release_name="$(jq -r '.name' ../release-notes.json)"
+          release_body="$(jq -r '.body' ../release-notes.json)"
 
-          $releaseName = $response.name
-          $releaseBody = $response.body
+          # joins lines with newlines, keeping empty ones (a $(printf) would drop trailing empty lines)
+          join_lines() {
+              local joined="" i=0
+              for line in "$@"; do
+                  [ "$i" -gt 0 ] && joined+=$'\n'
+                  joined+="$line"
+                  i=$((i + 1))
+              done
+              printf '%s' "$joined"
+          }
 
           # Move dependencies to dedicated section
-          $lines = $releaseBody -split "`n"
-          $dependenciesLines = @()
-          $otherLines = @()
-          $changelog = ""
+          shopt -s nocasematch
+          changelog=""
+          dependency_lines=()
+          other_lines=()
+          while IFS= read -r line; do
+              if [[ "$line" == *"Full Changelog"* ]]; then
+                  changelog="$line"
+              elif [[ "$line" == *"@renovate"* ]]; then
+                  dependency_lines+=("$line")
+              else
+                  other_lines+=("$line")
+              fi
+          done <<<"$release_body"
+          shopt -u nocasematch
 
-          foreach ($line in $lines) {
-              if ($line -match 'Full Changelog') {
-                  $changelog = $line
-              } elseif ($line -match '@renovate') {
-                  $dependenciesLines += $line
-              } else {
-                  $otherLines += $line
-              }
-          }
+          release_body="$(join_lines "${other_lines[@]}"; printf x)"; release_body="${release_body%x}"
+          if [ "${#dependency_lines[@]}" -gt 0 ]; then
+              release_body+="## Dependency Updates"$'\n'
+              release_body+=$'\n<details>\n'
+              release_body+=$'\n<summary>Expand to see all changed dependencies</summary>\n\n'
+              release_body+="$(join_lines "${dependency_lines[@]}"; printf x)"; release_body="${release_body%x}"
+              release_body+=$'\n\n</details>\n'
+          fi
+          release_body+=$'\n'"$changelog"
 
-          $releaseBody = $otherLines -join "`n"
-          if ($dependenciesLines.Count -gt 0) {
-              $releaseBody += "`## Dependency Updates`n"
-              $releaseBody += "`n<details>`n"
-              $releaseBody += "`n<summary>Expand to see all changed dependencies</summary>`n`n"
-              $releaseBody += $dependenciesLines -join "`n"
-              $releaseBody += "`n`n</details>`n"
-          }
-          $releaseBody += "`n" + $changelog
-
-          Write-Host "Release name: $releaseName"
-          Write-Host "Release body:"
-          Write-Host $releaseBody
+          echo "Release name: $release_name"
+          echo "Release body:"
+          echo "$release_body"
 
           # Create release
-          Write-Host "Creating release..."
-          $notesFilePath = "./RELEASE_NOTES.md"
-          $releaseBody | Out-File -FilePath $notesFilePath -Encoding utf8
-          gh release create $currentTag --title $releaseName --notes-file $notesFilePath $releaseArg --verify-tag
+          echo "Creating release..."
+          notes_file="./RELEASE_NOTES.md"
+          printf '%s\n' "$release_body" > "$notes_file"
+          gh release create "$current_tag" --title "$release_name" --notes-file "$notes_file" "$release_arg" --verify-tag
 
           # Upload artifacts
-          Write-Host "Uploading artifacts..."
-          gh release upload $currentTag (get-item ../packages/*.nupkg)
-          gh release upload $currentTag (get-item ../lib-rust/*.crate)
+          echo "Uploading artifacts..."
+          gh release upload "$current_tag" ../packages/*.nupkg
+          gh release upload "$current_tag" ../lib-rust/*.crate
 
   publish-nuget:
     needs: release

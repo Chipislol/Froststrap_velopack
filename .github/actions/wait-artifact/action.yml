@@ -27,75 +27,60 @@ runs:
   using: "composite"
   steps:
     - name: Wait for artifacts
-      shell: pwsh
+      shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
+        ARTIFACTS: ${{ inputs.artifacts }}
+        MAX_WAIT_SECONDS: ${{ inputs.max_wait_seconds }}
+        REPOSITORY: ${{ inputs.repository }}
+        WORKFLOW_RUN_ID: ${{ inputs.workflow_run_id }}
+        VERBOSE: ${{ inputs.verbose }}
       run: |
-        # Parse the artifacts input
-        $artifactInput = '${{ inputs.artifacts }}'
-        $artifactNames = $artifactInput -split ',|;|`n'
-        $artifactNames = $artifactNames | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }
+        # artifact names are separated by commas, semicolons or newlines (no mapfile: macOS bash is 3.2)
+        names=()
+        while IFS= read -r name; do
+          names+=("$name")
+        done < <(printf '%s\n' "$ARTIFACTS" | tr ',;' '\n\n' \
+          | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$')
 
-        # Get other inputs
-        $maxWaitSeconds = [int]"${{ inputs.max_wait_seconds }}"
-        $maxAttempts = [math]::Round($maxWaitSeconds / 10)
-        $sleepSeconds = 10
-        $attempt = 0
-        $workflowRunId = "${{ inputs.workflow_run_id }}"
-        $repository = "${{ inputs.repository }}"
-        $verbose = [bool]"${{ inputs.verbose }}"
+        sleep_seconds=10
+        max_attempts=$(( (MAX_WAIT_SECONDS + 5) / 10 ))
 
-        $artifactsAvailable = @{}
-        foreach ($artifactName in $artifactNames) {
-          $artifactsAvailable[$artifactName.Trim()] = $false
-        }
+        if [ "$VERBOSE" = "true" ]; then
+          echo "Parameters:"
+          echo "  Artifacts: $ARTIFACTS"
+          echo "  Parsed Artifacts: ${names[*]}"
+          echo "  Max Wait Seconds: $MAX_WAIT_SECONDS"
+          echo "  Max Attempts: $max_attempts"
+          echo "  Sleep Seconds: $sleep_seconds"
+          echo "  Workflow Run ID: $WORKFLOW_RUN_ID"
+          echo "  Repository: $REPOSITORY"
+        fi
 
-        # Verbose logging
-        if ($verbose) {
-          Write-Host "Parameters:"
-          Write-Host "  Artifacts: $artifactInput"
-          Write-Host "  Parsed Artifacts: $($artifactNames -join ', ')"
-          Write-Host "  Max Wait Seconds: $maxWaitSeconds"
-          Write-Host "  Max Attempts: $maxAttempts"
-          Write-Host "  Sleep Seconds: $sleepSeconds"
-          Write-Host "  Workflow Run ID: $workflowRunId"
-          Write-Host "  Repository: $repository"
-          Write-Host "  Verbose: $verbose"
-        }
+        echo "Waiting for artifacts '${names[*]}' to become available in workflow run $WORKFLOW_RUN_ID..."
+        for (( attempt = 0; attempt < max_attempts; attempt++ )); do
+          available="$(gh api "repos/$REPOSITORY/actions/runs/$WORKFLOW_RUN_ID/artifacts?per_page=100" --jq '.artifacts[].name')"
 
-        Write-Host "Waiting for artifacts '$($artifactNames -join ', ')' to become available in workflow run $workflowRunId..."
-        while ($attempt -lt $maxAttempts -and $artifactsAvailable.Values -contains $false) {
-          $artifactsJson = gh api "repos/$repository/actions/runs/$workflowRunId/artifacts?per_page=100"
-          $artifacts = $artifactsJson | ConvertFrom-Json
-          
-          foreach ($artifactName in $artifactNames) {
-            if ($artifacts.artifacts | Where-Object { $_.name -eq $artifactName.Trim() }) {
-              $artifactsAvailable[$artifactName.Trim()] = $true
-            }
-          }
-          
-          $waitingFor = $artifactsAvailable.GetEnumerator() | Where-Object { $_.Value -eq $false } | ForEach-Object { $_.Key }
-          if ($waitingFor.Count -gt 0) {
-            Write-Host "Still waiting for: $($waitingFor -join ', '). Attempt $($attempt + 1)/$maxAttempts"
-            if ($verbose) {
-              $currentlyAvailableInLoop = @()
-              if ($artifacts.artifacts) {
-                $currentlyAvailableInLoop = $artifacts.artifacts | ForEach-Object { $_.name }
-              }
-              if ($currentlyAvailableInLoop.Count -gt 0) {
-                Write-Host "  (Verbose) Currently available in this check: $($currentlyAvailableInLoop -join ', ')"
-              } else {
-                Write-Host "  (Verbose) No artifacts reported as available in this check."
-              }
-            }
-            Start-Sleep -Seconds $sleepSeconds
-            $attempt++
-          }
-        }
+          waiting=()
+          for name in "${names[@]}"; do
+            grep -Fxq -- "$name" <<<"$available" || waiting+=("$name")
+          done
 
-        if ($artifactsAvailable.Values -contains $false) {
-          Write-Host "Error: Not all artifacts became available in time."
-          exit 1
-        } else {
-          Write-Host "All artifacts are available, continuing..."
-        }
+          if [ "${#waiting[@]}" -eq 0 ]; then
+            echo "All artifacts are available, continuing..."
+            exit 0
+          fi
+
+          echo "Still waiting for: ${waiting[*]}. Attempt $((attempt + 1))/$max_attempts"
+          if [ "$VERBOSE" = "true" ]; then
+            if [ -n "$available" ]; then
+              echo "  (Verbose) Currently available in this check: $(tr '\n' ' ' <<<"$available")"
+            else
+              echo "  (Verbose) No artifacts reported as available in this check."
+            fi
+          fi
+          sleep "$sleep_seconds"
+        done
+
+        echo "Error: Not all artifacts became available in time."
+        exit 1

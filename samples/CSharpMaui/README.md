@@ -3,7 +3,7 @@ _Prerequisites: vpk command line tool installed, and the .NET MAUI workload (`do
 
 This app demonstrates how to use .NET MAUI to provide a desktop UI, installer, and updates for Windows and macOS (via Mac Catalyst).
 
-You can run this sample by executing the build script with a version number (eg. `build.bat 1.0.0` on Windows, `./build.sh 1.0.0` on macOS).
+You can run this sample by executing the build script with a version number (eg. `./build.sh 1.0.0`, from Git Bash on Windows).
 
 Once built, you can install the app - build more updates, and then test updates and so forth. The sample app will check the local release dir for new update packages.
 

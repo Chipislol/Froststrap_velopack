@@ -1,25 +1,53 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+# Like ../build.sh, but builds Velopack from this repo first and packs with the local vpk.
+# Runs on Linux, macOS and Windows (Git Bash). Needs cargo, dotnet and nbgv (dotnet tool install -g nbgv);
+# on Windows also the C++ build tools ("Desktop development with C++" workload).
+# Usage: ./build.sh <version> [extra vpk pack args...]
+set -euo pipefail
 
-# Find the absolute path of the script
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$SCRIPT_DIR/../../.."
 
-# Check if version parameter is provided
-if [ "$#" -ne 1 ]; then
+if [ "$#" -lt 1 ]; then
     echo "Version number is required."
-    echo "Usage: ./build.sh [version]"
+    echo "Usage: ./build.sh <version> [extra vpk pack args...]"
     exit 1
 fi
 
 BUILD_VERSION="$1"
+shift
 RELEASE_DIR="$SCRIPT_DIR/../releases"
 PUBLISH_DIR="$SCRIPT_DIR/../publish"
 
-cd "$SCRIPT_DIR/../../.."
+ARCH="$(uname -m)"
+CARGO_ARGS=()
+PACK_ARGS=()
+case "$OSTYPE" in
+    darwin*)
+        [ "$ARCH" = "arm64" ] && RID="osx-arm64" || RID="osx-x64" ;;
+    linux*)
+        [ "$ARCH" = "aarch64" ] && RID="linux-arm64" || RID="linux-x64" ;;
+    msys* | cygwin* | win32*)
+        RID="win-x64"
+        # setup.exe/stub.exe, and the MSI with the sample's installer texts
+        CARGO_ARGS=(--features windows)
+        PACK_ARGS=(--msi
+            --instWelcome "$SCRIPT_DIR/installer-welcome.txt"
+            --instReadme "$SCRIPT_DIR/installer-readme.md"
+            --instLicense "$SCRIPT_DIR/installer-license.md"
+            --instConclusion "$SCRIPT_DIR/installer-conclusion.txt") ;;
+    *)
+        echo "Unsupported OS type: $OSTYPE"
+        exit 1 ;;
+esac
+
+echo "Using RID: $RID"
+
+cd "$REPO_DIR"
 
 echo ""
 echo "Building Velopack Rust"
-cargo build
+cargo build ${CARGO_ARGS[@]+"${CARGO_ARGS[@]}"}
 
 echo ""
 echo "Building Velopack Vpk"
@@ -27,35 +55,11 @@ dotnet build src/vpk/Velopack.Vpk/Velopack.Vpk.csproj
 
 cd "$SCRIPT_DIR/.."
 
-# Determine the default RID for the platform
-RID=""
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    # macOS
-    ARCH=$(uname -m)
-    if [[ "$ARCH" == "x86_64" ]]; then
-        RID="osx-x64"
-    elif [[ "$ARCH" == "arm64" ]]; then
-        RID="osx-arm64"
-    fi
-elif [[ "$OSTYPE" == "linux"* ]]; then
-    # Linux
-    ARCH=$(uname -m)
-    if [[ "$ARCH" == "x86_64" ]]; then
-        RID="linux-x64"
-    elif [[ "$ARCH" == "aarch64" ]]; then
-        RID="linux-arm64"
-    fi
-else
-    echo "Unsupported OS type: $OSTYPE"
-    exit 1
-fi
-
-echo "Using RID: $RID"
-
 echo ""
 echo "Compiling VelopackCSharpAvalonia with dotnet..."
 dotnet publish -c Release --self-contained -r "$RID" -o "$PUBLISH_DIR" -p:UseLocalVelopack=true
 
 echo ""
 echo "Building Velopack Release v$BUILD_VERSION"
-"$SCRIPT_DIR/../../../build/Debug/net8.0/vpk" pack -u VelopackCSharpAvalonia -v $BUILD_VERSION -o "$RELEASE_DIR" -p "$PUBLISH_DIR"
+"$REPO_DIR/build/Debug/net8.0/vpk" pack -u VelopackCSharpAvalonia -v "$BUILD_VERSION" -o "$RELEASE_DIR" -p "$PUBLISH_DIR" \
+    ${PACK_ARGS[@]+"${PACK_ARGS[@]}"} "$@"

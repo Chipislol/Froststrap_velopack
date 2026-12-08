@@ -3,8 +3,8 @@ _Prerequisites: vpk command line tool installed_
 
 This app demonstrates how to use Avalonia to provide a desktop UI, installer, and updates for Mac, Linux, and Windows.
 
-You can run this sample by executing the build script with a version number (eg. `build-win.bat 1.0.0`).
-There are build scripts provided for each platform (`build-win.bat`, `build-linux.sh`, `build-osx.bat`).
+You can run this sample by executing the build script with a version number (eg. `./build.sh 1.0.0`).
+The one bash script builds for the current OS (Windows, macOS or Linux); on Windows run it from Git Bash.
 
 Once built, you can install the app - build more updates, and then test updates and so forth. The sample app will check the local release dir for new update packages. 
 
@@ -40,6 +40,6 @@ class Program
 ```
 
 ## Testing changes to Velopack
-This project has a folder of development build scripts (e.g. `.\dev-scripts\build-win.bat`) which will create a release in same way as the main scripts, except with a project reference to Velopack, and it will invoke the local vpk tool as well. 
+This project has a folder of development build scripts (`./dev-scripts/build.sh`) which will create a release in same way as the main scripts, except with a project reference to Velopack, and it will invoke the local vpk tool as well. 
 
 If you have made a change to Velopack and would like to test it in the sample app, these are the scripts you should run instead.

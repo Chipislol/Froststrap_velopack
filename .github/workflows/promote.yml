@@ -16,6 +16,10 @@ on:
 permissions:
   contents: write
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -28,29 +32,29 @@ jobs:
 
       - name: Bump version on develop
         if: ${{ inputs.bump != 'none' }}
-        shell: pwsh
+        shell: bash
+        env:
+          BUMP: ${{ inputs.bump }}
         run: |
-          $json = Get-Content version.json -Raw | ConvertFrom-Json
-          $parts = $json.version.Split('.')
-          $major = [int]$parts[0]
-          $minor = [int]$parts[1]
-          if ('${{ inputs.bump }}' -eq 'major') {
-            $major++
-            $minor = 0
-          } else {
-            $minor++
-          }
-          $newVersion = "$major.$minor"
+          version="$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' version.json | head -n1)"
+          major="${version%%.*}"
+          rest="${version#*.}"
+          minor="${rest%%.*}"
+          if [ "$BUMP" = "major" ]; then
+            major=$((major + 1))
+            minor=0
+          else
+            minor=$((minor + 1))
+          fi
+          new_version="$major.$minor"
 
           # Replace only the version field to preserve the file's formatting
-          $content = Get-Content version.json -Raw
-          $content = $content -replace '("version"\s*:\s*")[^"]*"', "`${1}$newVersion`""
-          Set-Content version.json -Value $content -NoNewline
-          Write-Host "Bumped version.json to $newVersion"
+          sed -i -E "s/(\"version\"[[:space:]]*:[[:space:]]*\")[^\"]*\"/\1$new_version\"/" version.json
+          echo "Bumped version.json to $new_version"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Bump version to $newVersion"
+          git commit -am "Bump version to $new_version"
           git push origin develop
 
       - name: Fast-forward master to develop

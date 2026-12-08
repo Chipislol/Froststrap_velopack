@@ -245,6 +245,19 @@ cross-language type generator were removed.
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
 - **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits.
+- **Scripts are bash only** — no `.bat`/`.cmd`/`.ps1`, in the repo or inline in workflows. On Windows they run
+  under Git Bash (it ships with Git for Windows and is the `bash` on GitHub's Windows runners).
+  - One `.sh` per task that branches on `$OSTYPE` (`msys`/`cygwin`/`win32` = Windows, `darwin*`, `linux*`) rather
+    than per-OS scripts. Start with `#!/usr/bin/env bash` + `set -euo pipefail`, stay `shellcheck`-clean.
+  - Must run on macOS's bash 3.2: no `mapfile`/`readarray`, no associative arrays, and expand possibly empty
+    arrays as `${arr[@]+"${arr[@]}"}` (a bare `"${arr[@]}"` errors under `set -u`).
+  - Pass paths to native Windows tools through `cygpath -w` when they need a Windows path.
+  - Every workflow sets `defaults: run: shell: bash`, and composite actions put `shell: bash` on each step.
+    Windows runners otherwise default to PowerShell.
+  - `.gitattributes` forces `*.sh` to LF; new scripts need the exec bit (`git update-index --chmod=+x`).
+  - The one exception is the Defender toggle in `.github/actions/job-setup`: `Set-MpPreference` is a cmdlet only,
+    so that bash step calls `powershell.exe -Command` for that single line.
+  - `test/fixtures/packages/**/install.ps1` is NuGet package test data, not a script we run.
 
 ## Deployment Tests (test/Velopack.Deployment.Tests)
 

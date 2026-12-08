@@ -12,6 +12,10 @@ env:
   CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
   UV_FROZEN: "true"
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   rust:
     strategy:
@@ -409,7 +413,7 @@ jobs:
         os: [windows, ubuntu, macos]
         include:
           - os: windows
-            # paid runner: needs the node + java toolchains that start-native-services.ps1
+            # paid runner: needs the node + java toolchains that start-native-services.sh
             # uses to host the deployment-test services natively (blacksmith mirrors the GitHub image).
             runner: blacksmith-4vcpu-windows-2025
           - os: ubuntu
@@ -440,8 +444,8 @@ jobs:
       # form and is covered by the Linux leg.
       - name: Start Deployment Test Services (native)
         if: ${{ runner.os != 'Linux' }}
-        shell: pwsh
-        run: ./test/Velopack.Deployment.Tests/docker/start-native-services.ps1
+        shell: bash
+        run: ./test/Velopack.Deployment.Tests/docker/start-native-services.sh
       - name: Install dotnet-coverage
         run: dotnet tool install -g dotnet-coverage
       ## BUILD C# TESTS

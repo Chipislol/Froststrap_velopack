@@ -16,16 +16,18 @@ runs:
   steps:
     # Defender realtime scanning adds significant IO overhead to builds/tests that spawn
     # thousands of short-lived processes and files. CI runners are ephemeral, so disable it.
+    # Defender settings are only exposed as a PowerShell cmdlet, so this one call goes through the
+    # system powershell.exe; everything else in CI is bash.
     - name: Disable Windows Defender realtime scanning
       if: runner.os == 'Windows'
-      shell: pwsh
+      shell: bash
       run: |
-        try {
-          Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Stop
-          Write-Host "Defender realtime monitoring disabled"
-        } catch {
-          Write-Host "Could not disable Defender realtime monitoring: $_"
-        }
+        if powershell.exe -NoProfile -NonInteractive -Command \
+            'Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Stop'; then
+          echo "Defender realtime monitoring disabled"
+        else
+          echo "Could not disable Defender realtime monitoring"
+        fi
     - name: Setup dotnet
       if: inputs.dotnet == 'true'
       uses: actions/setup-dotnet@v6
@@ -42,17 +44,17 @@ runs:
         DOTNET_PATH="$(dirname "$(readlink -f "$(which dotnet)" 2>/dev/null || realpath "$(which dotnet)")")"
         echo "DOTNET_ROOT=$DOTNET_PATH" >> "$GITHUB_ENV"
     - name: Print dotnet version
-      shell: pwsh
+      shell: bash
       run: dotnet --info
     - name: Install NBGV CLI
-      shell: pwsh
+      shell: bash
       run: dotnet tool update -g nbgv
     - name: Set NBGV Variables
-      shell: pwsh
+      shell: bash
       run: nbgv cloud -a -s GitHubActions
     - name: Update Project Version
-      shell: pwsh
-      run: ./.github/set-nbgv-version.ps1
+      shell: bash
+      run: ./.github/set-nbgv-version.sh
     - name: Rust Cache
       if: inputs.rust-cache == 'true'
       uses: Swatinem/rust-cache@v2

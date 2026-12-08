@@ -67,7 +67,7 @@ that runs also pays a one-time 30-60s cost for `gitlab-rails runner` PAT seeding
 Windows CI runners cannot run Linux containers (the preinstalled docker daemon is Windows-containers
 only — `docker run alpine` fails with "no matching manifest for windows/amd64", verified on
 windows-latest — and `wsl --install` hangs provisioning non-interactively), and macOS runners have
-no docker daemon at all. So on those runners, `start-native-services.ps1` runs the same services
+no docker daemon at all. So on those runners, `start-native-services.sh` runs the same services
 **natively**: the Gitea binaries for the host platform (same three versions, same ports, admin
 pre-seeded), Azurite via `npm install -g azurite` (with `--skipApiVersionCheck --loose`, matching
 compose), and S3Mock's `-exec.jar` via `java`. GitLab has no Windows/macOS form, so GitLab-backed
@@ -78,9 +78,9 @@ java on PATH (plus `xz` on macOS, brew-installed automatically if missing).
 Local development doesn't need any of this: use Docker Desktop / Colima and the plain compose
 commands above.
 
-```powershell
-# Windows PowerShell 5+ or pwsh 7+ (macOS)
-./test/Velopack.Deployment.Tests/docker/start-native-services.ps1
+```bash
+# bash on macOS, Git Bash on Windows
+./test/Velopack.Deployment.Tests/docker/start-native-services.sh
 ```
 
 ## Running the tests
