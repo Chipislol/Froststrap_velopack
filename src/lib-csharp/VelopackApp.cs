@@ -31,6 +31,7 @@ namespace Velopack
         private VelopackHook? _uninstall;
         private VelopackHook? _firstrun;
         private VelopackHook? _restarted;
+        private VelopackUpdateFailedHook? _updateFailed;
         private string[]? _args;
         private bool _autoApply = true;
         private string? _customAumid;
@@ -111,6 +112,17 @@ namespace Velopack
         public VelopackApp OnRestarted(VelopackHook hook)
         {
             _restarted += hook;
+            return this;
+        }
+
+        /// <summary>
+        /// This hook is triggered on the first start after the update binary failed to apply an update. The update
+        /// binary shows no dialogs, so this is where the app can tell the user. It runs after <see cref="OnRestarted"/>
+        /// (the update binary restarts the current version when applying fails, if it was asked to restart).
+        /// </summary>
+        public VelopackApp OnUpdateFailed(VelopackUpdateFailedHook hook)
+        {
+            _updateFailed += hook;
             return this;
         }
 
@@ -237,16 +249,24 @@ namespace Velopack
             Environment.SetEnvironmentVariable("VELOPACK_FIRSTRUN", null);
             Environment.SetEnvironmentVariable("VELOPACK_RESTART", null);
 
+            // left by the update binary when applying an update failed; consumed so it is reported once
+            var updateFailure = UpdateFailure.Take(locator.PackagesDir, log);
+            if (updateFailure != null) {
+                log.Warn($"The last update failed to apply (version: {updateFailure.Version}): {updateFailure.Message}");
+            }
+
             // if we've not just been restarted via Velopack apply, and there is a local update available,
             // we should install it first.
             if (latestLocal != null && latestLocal.Version > myVersion) {
                 log.Info($"Launching app is out-dated. Current: {myVersion}, Newest Local Available: {latestLocal.Version}");
-                if (!restarted && _autoApply) {
+                // don't retry an update that just failed: the app would exit again before it can report the failure
+                if (!restarted && _autoApply && updateFailure == null) {
                     log.Info("Auto apply is true, so restarting to apply update...");
                     UpdateExe.Apply(locator, latestLocal, false, locator.Process.GetCurrentProcessId(), true, args);
                     locator.Process.Exit(0);
                 } else {
-                    log.Info("Pre-condition failed, we will not restart to apply updates. (restarted: " + restarted + ", autoApply: " + _autoApply + ")");
+                    log.Info("Pre-condition failed, we will not restart to apply updates. (restarted: " + restarted + ", autoApply: " + _autoApply
+                        + ", lastUpdateFailed: " + (updateFailure != null) + ")");
                 }
             }
 
@@ -282,6 +302,14 @@ namespace Velopack
                     _restarted?.Invoke(myVersion);
                 } catch (Exception ex) {
                     log.Error(ex, $"Error occurred executing user defined Velopack hook. (restarted)");
+                }
+            }
+
+            if (updateFailure != null) {
+                try {
+                    _updateFailed?.Invoke(updateFailure);
+                } catch (Exception ex) {
+                    log.Error(ex, $"Error occurred executing user defined Velopack hook. (update failed)");
                 }
             }
         }

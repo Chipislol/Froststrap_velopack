@@ -18,6 +18,7 @@ namespace Velopack.Util
     [JsonSerializable(typeof(List<GiteaRelease>))]
     [JsonSerializable(typeof(VelopackAssetFeed))]
     [JsonSerializable(typeof(VelopackFlowReleaseAsset[]))]
+    [JsonSerializable(typeof(UpdateFailureJson))]
     [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
     internal partial class CompiledJsonSourceGenerationContext : JsonSerializerContext
     {
@@ -61,6 +62,11 @@ namespace Velopack.Util
         public static VelopackAssetFeed? DeserializeVelopackAssetFeed(string json)
         {
             return JsonSerializer.Deserialize(json, Context.VelopackAssetFeed);
+        }
+
+        public static UpdateFailureJson? DeserializeUpdateFailure(string json)
+        {
+            return JsonSerializer.Deserialize(json, Context.UpdateFailureJson);
         }
     }
 
@@ -109,6 +115,11 @@ namespace Velopack.Util
         public static VelopackAssetFeed? DeserializeVelopackAssetFeed(string json)
         {
             return JsonConvert.DeserializeObject<VelopackAssetFeed>(json, Options);
+        }
+
+        public static UpdateFailureJson? DeserializeUpdateFailure(string json)
+        {
+            return JsonConvert.DeserializeObject<UpdateFailureJson>(json, Options);
         }
     }
 

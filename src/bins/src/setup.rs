@@ -60,17 +60,15 @@ pub fn header_offset_and_length() -> (i64, i64) {
 fn main() {
     windows::mitigate::pre_main_sideload_mitigation();
     windows::splash::init_dpi_awareness();
-    let result = dialogs::XDialogBuilder::new().run_result(real_main);
+    let result = real_main();
     std::process::exit(if result.is_ok() { 0 } else { 1 });
 }
 
 fn real_main() -> Result<()> {
-    dialogs::init();
-    shared::init_dialog_icon();
     if let Err(e) = main_inner() {
         // The command parser uses `ignore_errors(true)`, so clap won't print --help / --version
         // itself; those requests arrive here as an error which we render manually. Setup is
-        // user-facing, so genuine errors are also surfaced in a dialog.
+        // user-facing, so genuine errors are also shown in a message box on Windows.
         if let Some(clap_err) = e.downcast_ref::<clap::Error>() {
             use clap::error::ErrorKind;
             if matches!(
@@ -85,12 +83,9 @@ fn real_main() -> Result<()> {
         error!("An error has occurred: {:?}", e);
         if let Some(setup_err) = e.downcast_ref::<setup_errors::SetupError>() {
             let body = setup_err.localized_body();
-            match setup_err.app_title() {
-                Some(app_title) => dialogs::show_setup_error(app_title, &body),
-                None => dialogs::show_generic_error("Setup", &body),
-            }
+            dialogs::show_setup_error(setup_err.app_title(), &body);
         } else {
-            dialogs::show_generic_error("Setup", &error_string);
+            dialogs::show_setup_error(None, &error_string);
         }
         return Err(e);
     }
@@ -128,9 +123,6 @@ fn main_inner() -> Result<()> {
 
     let silent = matches.get_flag("silent");
     dialogs::set_silent(silent);
-    if !silent {
-        dialogs::set_dialog_timeout(Some(std::time::Duration::from_secs(300)));
-    }
 
     let verbose = matches.get_flag("verbose");
     let logfile = matches.get_one::<PathBuf>("log");

@@ -125,15 +125,22 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 On bash, `{{file}}` is replaced with `'\''`-escaped single-quoted paths, closing any `"`/`'` string the
 placeholder sits in so each path stays one word. Do not reintroduce template escaping.
 
-## Dialogs (src/l18n, xdialog 4)
+## No dialogs; update failures go to the app (src/l18n)
 
-All Setup/Update dialogs go through `velopack_l18n` (`dialogs.rs`, `progress.rs`) on xdialog 4. At startup the
-binaries call `shared::init_dialog_icon()` (`src/bins/src/shared/app_icon.rs`), which finds the `vpk pack --icon`
-image already in the package — no extra packaging needed: Windows reads icon group 1 that vpk embeds into
-Setup.exe/Update.exe and rebuilds an `.ico`; Linux reads `{AppImage root}/.DirIcon`; macOS reads
-`Contents/Resources/{CFBundleIconFile}`. Every dialog passes it as `icon_source` (window/taskbar icon).
-Info, progress and question dialogs use `XDialogIcon::Custom` (via `general_icon`, which falls back to a stock
-icon when no app icon was found); warning/error dialogs keep `Warning`/`Error`.
+The Setup/Update binaries show **no GUI** (xdialog was removed: on Linux alone it was ~200 crates and ~6.8 MB of the
+8.5 MB `update`). `velopack_l18n` keeps the old function names so callers are unchanged:
+- Former dialogs (`dialogs.rs`) only log; progress (`progress.rs`) logs the start, every 25% and the end.
+- Questions take the answer a user would normally pick: elevate (the OS prompt from pkexec/osascript/UAC is the
+  confirmation), install missing runtimes, repair/overwrite in Setup. With `--silent` the old silent answers stay
+  (elevation refused, update-time runtime install cancelled).
+- Only exception: a **Setup** error on Windows is shown in a plain localized `MessageBoxW` (unless `--silent`), so a
+  failed install is not invisible. Translations are therefore still compiled into Setup.exe and the WiX dll only.
+- **Update failures:** `commands::apply` writes `{packagesDir}/.velopack_update_failed.json` (`{"version", "message"}`,
+  `lib-rust/src/update_failure.rs`) before restarting the old version. `VelopackApp` consumes it on the next start and
+  calls `on_update_failed` (Rust) / `OnUpdateFailed` (C#, `UpdateFailure.cs`) once; while a failure is pending,
+  auto-apply on startup is skipped so the app can report it instead of exiting again. Keep both readers in sync.
+- The command line (`apply`, `start`, `patch`, `uninstall`, `update-self`, `--silent`, …) is unchanged: older
+  libraries calling a newer `Update.exe` must keep working.
 
 ## Windows 7 support
 
@@ -232,8 +239,8 @@ cross-language type generator were removed.
     `format_disk_space` instead of `pretty-bytes-rust`).
   - Measured but not worth it: `opt-level = "s"` (larger), slimming clap features, making `ureq` optional (LTO already
     drops the HTTP/TLS stack from UpdateMac/UpdateNix; only Windows Setup downloads runtimes).
-  - Remaining big contributors: std, the xdialog GUI stack (winit/accesskit/renderer) and the 40 embedded `locales/*.ftl`
-    (~600 KB). All 40 locales are kept on purpose.
+  - No dialog GUI at all (see "No dialogs" above): Linux `update` went from 8.5 MB to 1.6 MB. The 40 `locales/*.ftl`
+    (~600 KB) are only linked where something still formats them (Setup.exe errors, the WiX dll); all 40 are kept.
 - **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
 
 ## Key Conventions

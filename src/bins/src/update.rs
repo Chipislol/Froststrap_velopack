@@ -135,13 +135,11 @@ fn main() {
     #[cfg(windows)]
     windows::splash::init_dpi_awareness();
 
-    let result = dialogs::XDialogBuilder::new().run_result(real_main);
+    let result = real_main();
     std::process::exit(if result.is_ok() { 0 } else { 1 });
 }
 
 fn real_main() -> Result<()> {
-    dialogs::init();
-    shared::init_dialog_icon();
     if let Err(e) = main_inner() {
         // The command parser uses `ignore_errors(true)` so that unknown / legacy arguments don't
         // abort the updater. A side effect is that clap no longer prints --help / --version itself;
@@ -171,9 +169,6 @@ fn main_inner() -> Result<()> {
 
     let silent = get_flag_or_false(&matches, "silent");
     dialogs::set_silent(silent);
-    if !silent {
-        dialogs::set_dialog_timeout(Some(std::time::Duration::from_secs(300)));
-    }
 
     let root_dir = matches.get_one::<PathBuf>("rootDir");
     let package_dir = matches.get_one::<PathBuf>("packageDir").cloned();

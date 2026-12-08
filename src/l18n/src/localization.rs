@@ -69,10 +69,6 @@ fn get_bundle() -> &'static FluentBundle<FluentResource> {
     })
 }
 
-pub fn init_localization() {
-    let _ = get_bundle();
-}
-
 pub(crate) fn format_message(id: &str, args: Option<&FluentArgs>) -> String {
     let bundle = get_bundle();
     let msg = match bundle.get_message(id) {

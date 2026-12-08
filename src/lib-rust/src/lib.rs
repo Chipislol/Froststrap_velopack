@@ -96,6 +96,10 @@ pub mod locator;
 /// Sources are abstractions for custom update sources (eg. url, local file, github releases, etc).
 pub mod sources;
 
+/// The marker the update binary leaves when applying an update fails, reported through `VelopackApp::on_update_failed`.
+pub mod update_failure;
+pub use update_failure::UpdateFailure;
+
 #[cfg(target_os = "windows")]
 maybe_pub!(known_path, wide_strings);
 maybe_pub!(download, bundle, constants, lockfile, logging, misc, windows_channel_tag);

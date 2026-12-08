@@ -6,6 +6,7 @@ use crate::{
     constants::*,
     locator::{self, VelopackLocatorConfig},
     manager, sources,
+    update_failure::{self, UpdateFailure},
 };
 
 /// VelopackApp helps you to handle app activation events correctly.
@@ -18,6 +19,7 @@ pub struct VelopackApp<'a> {
     uninstall_hook: Option<Box<dyn FnOnce(Version) + 'a>>,
     firstrun_hook: Option<Box<dyn FnOnce(Version) + 'a>>,
     restarted_hook: Option<Box<dyn FnOnce(Version) + 'a>>,
+    update_failed_hook: Option<Box<dyn FnOnce(UpdateFailure) + 'a>>,
     auto_apply: bool,
     #[allow(dead_code)]
     custom_aumid: Option<String>,
@@ -35,6 +37,7 @@ impl<'a> VelopackApp<'a> {
             uninstall_hook: None,
             firstrun_hook: None,
             restarted_hook: None,
+            update_failed_hook: None,
             auto_apply: true, // Default to true
             custom_aumid: None,
             args: env::args().skip(1).collect(),
@@ -77,6 +80,14 @@ impl<'a> VelopackApp<'a> {
     /// This hook is triggered when the application is restarted by Velopack after installing updates.
     pub fn on_restarted<F: FnOnce(Version) + 'a>(mut self, hook: F) -> Self {
         self.restarted_hook = Some(Box::new(hook));
+        self
+    }
+
+    /// This hook is triggered on the first start after the update binary failed to apply an update. The update
+    /// binary shows no dialogs, so this is where the app can tell the user. It runs after `on_restarted` (the
+    /// update binary restarts the current version when applying fails, if it was asked to restart).
+    pub fn on_update_failed<F: FnOnce(UpdateFailure) + 'a>(mut self, hook: F) -> Self {
+        self.update_failed_hook = Some(Box::new(hook));
         self
     }
 
@@ -174,12 +185,19 @@ impl<'a> VelopackApp<'a> {
         let restarted = env::var(HOOK_ENV_RESTART).is_ok();
         env::remove_var(HOOK_ENV_RESTART);
 
+        // left by the update binary when applying an update failed; consumed so it is reported once
+        let update_failure = update_failure::take_update_failure(&packages_dir);
+        if let Some(failure) = &update_failure {
+            warn!("VelopackApp: The last update failed to apply: {:?}", failure);
+        }
+
         // if auto apply is true and we haven't just been restarted via Velopack apply,
         // we should check for a local package downloaded with a version greater than ours.
         // If it exists, we should quit and apply it now.
         let pending_version = if let Some((path, manifest)) = latest_full {
             let pending_ver = manifest.version.clone();
-            if self.auto_apply && !restarted {
+            // don't retry an update that just failed: the app would exit again before it can report the failure
+            if self.auto_apply && !restarted && update_failure.is_none() {
                 let asset = manager::local_path_to_asset(manifest, path);
                 if let Err(e) = manager.apply_updates_and_restart_with_args(&asset, &args) {
                     error!("VelopackApp: Error applying pending updates on startup: {:?}", e);
@@ -199,6 +217,12 @@ impl<'a> VelopackApp<'a> {
 
         if restarted {
             Self::call_hook(&mut self.restarted_hook, &my_version);
+        }
+
+        if let Some(failure) = update_failure {
+            if let Some(hook) = self.update_failed_hook.take() {
+                hook(failure);
+            }
         }
     }
 

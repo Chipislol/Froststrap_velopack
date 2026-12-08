@@ -61,9 +61,9 @@ pub fn show_splash_dialog(app_name: String, app_version: String, imgstream: Opti
             }
         });
     } else {
-        // No image: use xdialog progress dialog and bridge it via channel
+        // No image: no window is shown, the progress is only logged
         thread::spawn(move || {
-            info!("No splash image, using progress dialog...");
+            info!("No splash image, install progress is only logged.");
             let reporter = crate::dialogs::progress::show_splash_progress(&app_name, &app_version);
             loop {
                 let next = drain_and_get_next_message(&rx);

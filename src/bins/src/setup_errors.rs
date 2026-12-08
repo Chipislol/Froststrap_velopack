@@ -141,7 +141,6 @@ mod tests {
     fn localized_body_resolves_for_all_variants() {
         // The bundle follows the machine's system locale, so only assert locale-independent
         // properties: non-empty, not the raw fluent key id, and args are interpolated.
-        crate::dialogs::init();
         for err in all_variants() {
             let body = err.localized_body();
             assert!(!body.is_empty(), "empty body for {err:?}");

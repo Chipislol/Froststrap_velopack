@@ -25,8 +25,6 @@ velopack_win7_shims::link_win7_shims!();
 
 #[no_mangle]
 pub extern "system" fn RustSetLocaleStrings(h_install: MSIHANDLE) -> c_uint {
-    velopack_l18n::init();
-
     let app_title = msi_get_property(h_install, "RustAppTitle").unwrap_or_default();
 
     show_debug_message("RustSetLocaleStrings", format!("RustAppTitle={:?}", app_title));
@@ -50,8 +48,6 @@ pub extern "system" fn ValidatePath(h_install: MSIHANDLE) -> c_uint {
 
 #[no_mangle]
 pub extern "system" fn EarlyBootstrap(h_install: MSIHANDLE) -> c_uint {
-    velopack_l18n::init();
-    velopack_l18n::init_win32_direct(); // bypass xdialog message loop and use taskdialog directly
 
     let dependencies = msi_get_property(h_install, "RustRuntimeDependencies");
     let app_name = msi_get_property(h_install, "RustAppTitle");
@@ -72,7 +68,7 @@ pub extern "system" fn EarlyBootstrap(h_install: MSIHANDLE) -> c_uint {
             Ok(true) => ERROR_SUCCESS.0,
             Ok(false) => ERROR_INSTALL_USEREXIT.0,
             Err(e) => {
-                velopack_l18n::show_setup_error(&app_name, &e.to_string());
+                velopack_l18n::show_setup_error(Some(&app_name), &e.to_string());
                 ERROR_INSTALL_USEREXIT.0
             }
         }

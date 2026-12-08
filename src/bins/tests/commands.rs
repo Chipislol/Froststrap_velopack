@@ -253,6 +253,11 @@ pub fn test_apply_corrupt_package_is_deleted() {
 
     // 4. The corrupt package should have been deleted to prevent an update loop
     assert!(!corrupt_pkg.exists(), "Corrupt package should be deleted after failed apply");
+
+    // 5. The failure is recorded for the app's OnUpdateFailed hook
+    let failure = velopack::update_failure::take_update_failure(&locator.get_packages_dir()).expect("failure marker");
+    assert_eq!(failure.version.as_deref(), Some("1.0.0"));
+    assert!(failure.message.starts_with("Error applying package"), "{}", failure.message);
 }
 
 #[cfg(target_os = "windows")]
@@ -327,4 +332,29 @@ pub fn test_delta_apply_legacy() {
         let extracted = extract_dir.join("Clowd.dll");
         assert!(extracted.exists());
     }
+}
+
+#[test]
+pub fn test_failed_apply_records_update_failure() {
+    dialogs::set_silent(true);
+    let tmp_dir = tempdir().unwrap();
+    let root = tmp_dir.path().to_path_buf();
+    let packages_dir = root.join("packages");
+    let config = velopack::locator::VelopackLocatorConfig {
+        RootAppDir: root.clone(),
+        UpdateExePath: root.join("Update.exe"),
+        PackagesDir: packages_dir.clone(),
+        ManifestPath: root.join("current").join("sq.version"),
+        CurrentBinaryDir: root.join("current"),
+        IsPortable: false,
+    };
+    let locator = velopack::locator::VelopackLocator::new_with_manifest(config, velopack::bundle::Manifest::default());
+
+    // nothing to apply: fails without touching the (non-existent) install, and must still leave the marker
+    let result = commands::apply(&locator, false, shared::OperationWait::NoWait, None, None, commands::HookRunMode::None);
+    assert!(result.is_err());
+
+    let failure = velopack::update_failure::take_update_failure(&packages_dir).expect("failure marker");
+    assert_eq!(failure.version, None);
+    assert!(failure.message.starts_with("Failed to locate full package"), "{}", failure.message);
 }
