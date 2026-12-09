@@ -1,6 +1,6 @@
 use super::runtimes;
 use crate::dialogs;
-use anyhow::Result;
+use crate::shared::error::Result;
 use velopack::download;
 
 pub fn prompt_and_install_all_missing(

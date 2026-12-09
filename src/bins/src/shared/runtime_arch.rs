@@ -92,7 +92,7 @@ type IsWow64Process2Fn = unsafe extern "system" fn(
 ) -> windows::core::BOOL;
 
 #[cfg(target_os = "windows")]
-unsafe fn is_wow64_process2(handle: windows::Win32::Foundation::HANDLE) -> anyhow::Result<u16> {
+unsafe fn is_wow64_process2(handle: windows::Win32::Foundation::HANDLE) -> crate::shared::error::Result<u16> {
     use windows::Win32::Foundation::TRUE;
     use windows::Win32::System::SystemInformation::IMAGE_FILE_MACHINE;
 
@@ -105,7 +105,7 @@ unsafe fn is_wow64_process2(handle: windows::Win32::Foundation::HANDLE) -> anyho
     if result == TRUE {
         Ok(native_machine.0)
     } else {
-        Err(anyhow::anyhow!("IsWow64Process2 failed"))
+        Err(crate::err!("IsWow64Process2 failed"))
     }
 }
 

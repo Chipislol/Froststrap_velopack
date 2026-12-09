@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use crate::{bail, shared::error::Result};
 use std::path::PathBuf;
 use velopack::wide_strings::wide_to_os_string;
 use windows::{

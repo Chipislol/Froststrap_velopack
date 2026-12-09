@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Result};
+use crate::{err, shared::error::Result};
 use rand::distr::{Alphanumeric, SampleString};
 use regex_lite::Regex;
 use std::{path::Path, sync::LazyLock, thread, time::Duration};
@@ -55,7 +55,7 @@ pub fn random_string(len: usize) -> String {
     Alphanumeric.sample_string(&mut rand::rng(), len)
 }
 
-pub fn is_error_permission_denied(e: &anyhow::Error) -> bool {
+pub fn is_error_permission_denied(e: &crate::shared::error::Error) -> bool {
     if let Some(io_err) = e.downcast_ref::<std::io::Error>() {
         return io_err.kind() == std::io::ErrorKind::PermissionDenied;
     }
@@ -86,11 +86,8 @@ static REGEX_VERSION: LazyLock<Regex> =
 pub fn parse_version(version: &str) -> Result<(u32, u32, u32, u32)> {
     let caps = REGEX_VERSION
         .captures(version)
-        .ok_or_else(|| anyhow!("Invalid version string: '{}'", version))?;
-    let major_str = caps
-        .name("major")
-        .ok_or_else(|| anyhow!("Invalid version string: '{}'", version))?
-        .as_str();
+        .ok_or_else(|| err!("Invalid version string: '{}'", version))?;
+    let major_str = caps.name("major").ok_or_else(|| err!("Invalid version string: '{}'", version))?.as_str();
     let minor_str = caps.name("minor");
     let build_str = caps.name("build");
     let revision_str = caps.name("revision");

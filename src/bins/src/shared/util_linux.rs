@@ -1,4 +1,4 @@
-use anyhow::{anyhow, bail, Result};
+use crate::{bail, err, shared::error::Result};
 use std::{ffi::OsString, process::Command as Process, time::Duration};
 use velopack::locator::VelopackLocator;
 
@@ -32,6 +32,6 @@ pub fn start_package(locator: &VelopackLocator, exe_args: Option<Vec<OsString>>,
     if let Some(env) = set_env {
         cmd.env(env, "true");
     }
-    cmd.spawn().map_err(|z| anyhow!("Failed to start_package ({}).", z))?;
+    cmd.spawn().map_err(|z| err!("Failed to start_package ({}).", z))?;
     Ok(())
 }

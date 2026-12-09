@@ -237,8 +237,16 @@ cross-language type generator were removed.
     for our locales, Traditional Chinese (zh-HK/zh-MO/zh-Hant → zh-TW), is mapped explicitly in `l18n/src/localization.rs`.
   - No single-use helper crates where std or a few lines do (e.g. `LazyLock` instead of `lazy_static`, our own
     `format_disk_space` instead of `pretty-bytes-rust`).
-  - Measured but not worth it: `opt-level = "s"` (larger), slimming clap features, making `ureq` optional (LTO already
-    drops the HTTP/TLS stack from UpdateMac/UpdateNix; only Windows Setup downloads runtimes).
+  - No `anyhow`: the bins use `velopack_bins::shared::error` (`Error`, `Result`, `Context`, `bail!`, `err!`), which keeps
+    the wrapped error so `downcast_ref` still finds `io::Error`/`clap::Error`/`SetupError` through added context.
+    `lib-rust` and `wix-dll` return `velopack::Error`; `l18n` returns its own `ElevationRefused`.
+  - Froststrap builds the shipped binaries with `-Z build-std=std,panic_abort -Z build-std-features=optimize_for_size`
+    (nightly + `rust-src`, see its xtask `build_update_binaries`): UpdateMac arm64 1.22 MB -> 0.96 MB. Adding
+    `-Zunstable-options -Cpanic=immediate-abort` saves another ~100 KB but panics then bypass `log-panics` entirely.
+  - Measured but not worth it: `opt-level = "s"` (larger), slimming clap features.
+  - Measured, not yet applied: zstd with `default-features = false` (no legacy decoders / dictionary builder; only
+    `Decoder::with_dictionary` is used) saves ~100 KB; keeping `ureq::Error` out of `velopack::Error` (e.g. storing it as
+    a `String`) saves ~50 KB, because formatting the error otherwise links ureq/rustls error code into UpdateMac.
   - No dialog GUI at all (see "No dialogs" above): Linux `update` went from 8.5 MB to 1.6 MB. The 40 `locales/*.ftl`
     (~600 KB) are only linked where something still formats them (Setup.exe errors, the WiX dll); all 40 are kept.
 - **Versioning:** `develop` is a public-release branch, so versions are plain `1.3.N`.
@@ -256,7 +264,13 @@ cross-language type generator were removed.
 - **C# lang version**: `latest`.
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
-- **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits.
+- **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits, with
+  `--config indent_style=Block,format_strings=false`: `rustfmt.toml` enables unstable options that only nightly rustfmt
+  applies, and the code is formatted without them, so plain nightly `rustfmt` reformats whole files.
+  `src/bins/src/windows/runtimes.rs` is hand-formatted; don't run rustfmt on it.
+- **Checking Windows/Linux code from macOS** (needs nightly + `rust-src`; C build scripts are skipped via `links` overrides):
+  `cargo check -Z build-std=std,panic_abort --target x86_64-pc-windows-msvc -p velopack_bins --features windows -p velopack_wix
+  --config 'target.x86_64-pc-windows-msvc.zstd.rustc-link-lib=[]' --config 'target.x86_64-pc-windows-msvc.ring_core_0_17_14_.rustc-link-lib=[]'`
 - **Scripts are bash only** — no `.bat`/`.cmd`/`.ps1`, in the repo or inline in workflows. On Windows they run
   under Git Bash (it ships with Git for Windows and is the `bash` on GitHub's Windows runners).
   - One `.sh` per task that branches on `$OSTYPE` (`msys`/`cygwin`/`win32` = Windows, `darwin*`, `linux*`) rather

@@ -9,8 +9,8 @@
 use std::io::Read;
 use std::path::Path;
 
-use anyhow::{bail, Context, Result};
 use velopack::windows_channel_tag::{patch_installed_channel, read_channel_from_signature};
+use velopack::Error;
 
 /// The compound-file stream holding the MSI's raw Authenticode `SignedData` blob. The leading
 /// `\x05` byte marks it as a control stream (like `\x05SummaryInformation`); it is stored
@@ -27,22 +27,26 @@ const MAX_SIGNATURE_STREAM_LEN: u64 = 16 * 1024 * 1024;
 /// Returns `Ok(None)` when the MSI is unsigned (no `\x05DigitalSignature` stream) — an unsigned
 /// MSI simply carries no tag. Errors only on I/O or a malformed compound file; callers must treat
 /// any error as "no override" and never fault the install.
-pub fn read_msi_signature(msi_path: &Path) -> Result<Option<Vec<u8>>> {
-    let mut compound = cfb::open(msi_path).with_context(|| format!("Failed to open MSI compound file at {:?}", msi_path))?;
+pub fn read_msi_signature(msi_path: &Path) -> Result<Option<Vec<u8>>, Error> {
+    let mut compound = cfb::open(msi_path).map_err(|e| Error::Other(format!("Failed to open MSI compound file at {:?}: {e}", msi_path)))?;
     if !compound.exists(DIGITAL_SIGNATURE_STREAM) {
         // unsigned MSI — nothing to tag, nothing to read
         return Ok(None);
     }
     let mut stream = compound
         .open_stream(DIGITAL_SIGNATURE_STREAM)
-        .with_context(|| format!("Failed to open DigitalSignature stream in {:?}", msi_path))?;
+        .map_err(|e| Error::Other(format!("Failed to open DigitalSignature stream in {:?}: {e}", msi_path)))?;
     if stream.len() > MAX_SIGNATURE_STREAM_LEN {
-        bail!("DigitalSignature stream in {:?} is implausibly large ({} bytes)", msi_path, stream.len());
+        return Err(Error::Other(format!(
+            "DigitalSignature stream in {:?} is implausibly large ({} bytes)",
+            msi_path,
+            stream.len()
+        )));
     }
     let mut raw_sig = Vec::with_capacity(stream.len() as usize);
     stream
         .read_to_end(&mut raw_sig)
-        .with_context(|| format!("Failed to read DigitalSignature stream from {:?}", msi_path))?;
+        .map_err(|e| Error::Other(format!("Failed to read DigitalSignature stream from {:?}: {e}", msi_path)))?;
     Ok(Some(raw_sig))
 }
 
@@ -52,7 +56,7 @@ pub fn read_msi_signature(msi_path: &Path) -> Result<Option<Vec<u8>>> {
 /// Returns `Ok(Some(channel))` when a patch was applied, `Ok(None)` when the MSI is unsigned or
 /// carries no valid tag (the common case — nothing to do). The caller (`PatchChannelDeferred`)
 /// logs and swallows all errors; this must never fault the install.
-pub fn apply_msi_channel_override(msi_path: &Path, install_folder: &Path) -> Result<Option<String>> {
+pub fn apply_msi_channel_override(msi_path: &Path, install_folder: &Path) -> Result<Option<String>, Error> {
     let Some(raw_sig) = read_msi_signature(msi_path)? else {
         return Ok(None);
     };

@@ -1,5 +1,5 @@
+use crate::{bail, shared::error::Result};
 use crate::{dialogs, shared};
-use anyhow::{bail, Result};
 use std::{
     fs, io,
     path::{Path, PathBuf},

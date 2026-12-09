@@ -1,3 +1,4 @@
+pub mod error;
 pub mod fastzip;
 pub mod runtime_arch;
 

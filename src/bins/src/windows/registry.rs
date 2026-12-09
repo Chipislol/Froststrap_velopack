@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use crate::{bail, shared::error::Result};
 use std::ffi::OsString;
 use velopack::locator::VelopackLocator;
 use windows::Win32::System::SystemInformation::GetLocalTime;

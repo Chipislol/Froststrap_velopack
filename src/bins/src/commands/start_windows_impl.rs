@@ -1,9 +1,9 @@
+use crate::{bail, err, shared::error::Result};
 use crate::{
     dialogs,
     shared::{self, OperationWait},
     windows as win,
 };
-use anyhow::{anyhow, bail, Result};
 use std::{
     ffi::{OsStr, OsString},
     os::windows::process::CommandExt,
@@ -84,7 +84,7 @@ pub fn start_impl(
     legacy_args: Option<&OsString>,
 ) -> Result<()> {
     if legacy_args.is_some() && exe_args.is_some() {
-        anyhow::bail!("Cannot use both legacy args and new args format at the same time.");
+        crate::bail!("Cannot use both legacy args and new args format at the same time.");
     }
 
     let locator = legacy_locator(context)?;
@@ -140,7 +140,7 @@ fn try_legacy_migration(root_dir: &PathBuf, manifest: &Manifest) -> Result<Velop
     // meaning we can not clean up properly.
     std::env::set_current_dir(root_dir)?;
     let path_config = locator::create_config_from_root_dir(root_dir);
-    let package = locator::find_latest_full_package(&path_config.PackagesDir).ok_or_else(|| anyhow!("Unable to find latest full package."))?;
+    let package = locator::find_latest_full_package(&path_config.PackagesDir).ok_or_else(|| err!("Unable to find latest full package."))?;
 
     warn!("This application is installed in a folder prefixed with 'app-'. Attempting to migrate...");
     let _ = shared::force_stop_package(root_dir);

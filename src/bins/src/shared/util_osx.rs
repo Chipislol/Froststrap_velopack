@@ -1,4 +1,4 @@
-use anyhow::{anyhow, bail, Result};
+use crate::{bail, err, shared::error::Result};
 use std::{ffi::OsString, path::Path, process::Command as Process, time::Duration};
 use velopack::locator::VelopackLocator;
 
@@ -30,7 +30,7 @@ pub fn force_stop_package<P: AsRef<Path>>(root_dir: P) -> Result<()> {
         .arg("-e")
         .arg(command)
         .spawn()
-        .map_err(|z| anyhow!("Failed to stop application ({}).", z))?;
+        .map_err(|z| err!("Failed to stop application ({}).", z))?;
     Ok(())
 }
 
@@ -47,7 +47,7 @@ pub fn start_package(locator: &VelopackLocator, exe_args: Option<Vec<OsString>>,
     if let Some(env) = set_env {
         psi.env(env, "true");
     }
-    psi.spawn().map_err(|z| anyhow!("Failed to start application ({}).", z))?;
+    psi.spawn().map_err(|z| err!("Failed to start application ({}).", z))?;
     Ok(())
 }
 

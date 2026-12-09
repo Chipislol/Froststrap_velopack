@@ -4,8 +4,8 @@ use velopack::constants;
 use velopack::locator::*;
 use velopack::{bundle::BundleZip, wide_strings::string_to_wide, windows_channel_tag};
 
+use crate::shared::error::Result;
 use ::windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
-use anyhow::Result;
 use std::{
     ffi::OsString,
     fs::{self},

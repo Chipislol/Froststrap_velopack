@@ -27,7 +27,6 @@ tempfile.workspace = true
 
 [dependencies]
 log.workspace = true
-anyhow.workspace = true
 ureq.workspace = true
 url.workspace = true
 semver.workspace = true

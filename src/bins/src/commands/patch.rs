@@ -1,5 +1,5 @@
 use crate::shared::fastzip;
-use anyhow::{anyhow, bail, Result};
+use crate::{bail, err, shared::error::Result};
 use std::{
     collections::HashSet,
     fs, io,
@@ -96,7 +96,7 @@ pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
         // apply all the zsdiff patches for files which exist in both the delta and the base package
         for relative_path in &delta_relative_paths {
             if relative_path.starts_with("lib") {
-                let file_name = relative_path.file_name().ok_or(anyhow!("Failed to get file name"))?;
+                let file_name = relative_path.file_name().ok_or(err!("Failed to get file name"))?;
                 let file_name_str = file_name.to_string_lossy();
                 // zero-length patches are "unchanged file" markers (always .diff). Non-empty .diff (msdelta)
                 // and .bsdiff patches are legacy formats that vpk can no longer produce; they are still
@@ -131,7 +131,7 @@ pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
                     let file_path = delta_dir.join(relative_path);
                     let dest_path = work_dir.join(relative_path);
                     info!("{}: new file: {:?}", i, relative_path);
-                    fs::create_dir_all(dest_path.parent().ok_or(anyhow!("Failed to get parent"))?)?;
+                    fs::create_dir_all(dest_path.parent().ok_or(err!("Failed to get parent"))?)?;
                     fs::copy(&file_path, &dest_path)?;
                     visited_paths.insert(relative_path.clone());
                 }

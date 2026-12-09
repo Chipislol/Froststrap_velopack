@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use crate::{bail, shared::error::Result};
 use fast_image_resize as fr;
 use image::{codecs::gif::GifDecoder, AnimationDecoder, ImageFormat, ImageReader};
 use rayon::prelude::*;

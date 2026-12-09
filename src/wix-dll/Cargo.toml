@@ -19,7 +19,6 @@ crate-type = ["cdylib"]
 
 [target.'cfg(windows)'.dependencies]
 velopack_win7_shims.workspace = true
-anyhow.workspace = true
 cfb.workspace = true
 velopack.workspace = true
 velopack_bins.workspace = true

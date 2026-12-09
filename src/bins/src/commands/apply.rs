@@ -1,5 +1,5 @@
 use crate::shared::{self, OperationWait};
-use anyhow::{anyhow, Result};
+use crate::{err, shared::error::Result};
 use std::{ffi::OsString, path::PathBuf};
 use velopack::{bundle, constants, locator, locator::VelopackLocator, update_failure, UpdateFailure};
 
@@ -55,7 +55,7 @@ pub fn apply(
                     Ok(applied_locator)
                 }
                 Err(e) => {
-                    let error = anyhow!("Error applying package: {}", e);
+                    let error = err!("Error applying package: {}", e);
                     record_failure(locator, Some(&package), &error);
                     if restart {
                         shared::start_package(locator, exe_args, Some(constants::HOOK_ENV_RESTART))?;
@@ -65,7 +65,7 @@ pub fn apply(
             }
         }
         None => {
-            let error = anyhow!("Failed to locate full package to apply. Please provide with the --package {{path}} argument");
+            let error = err!("Failed to locate full package to apply. Please provide with the --package {{path}} argument");
             record_failure(locator, None, &error);
             if restart {
                 shared::start_package(locator, exe_args, Some(constants::HOOK_ENV_RESTART))?;
@@ -77,7 +77,7 @@ pub fn apply(
 
 /// Leaves the failure marker for the app's `OnUpdateFailed` hook. Written before the app is restarted, so the
 /// restarted app finds it.
-fn record_failure(locator: &VelopackLocator, package: Option<&PathBuf>, error: &anyhow::Error) {
+fn record_failure(locator: &VelopackLocator, package: Option<&PathBuf>, error: &crate::shared::error::Error) {
     let failure = UpdateFailure {
         version: package.and_then(bundle::parse_package_file_path).map(|p| p.version.to_string()),
         message: error.to_string(),

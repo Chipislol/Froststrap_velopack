@@ -4,7 +4,7 @@ mod cloneable_seekable_reader;
 mod progress_updater;
 mod ripunzip;
 
-use anyhow::Result;
+use crate::shared::error::Result;
 use ripunzip::{UnzipEngine, UnzipOptions};
 use std::{
     fs::File,

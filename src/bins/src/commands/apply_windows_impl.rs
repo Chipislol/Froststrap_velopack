@@ -1,5 +1,8 @@
+use crate::{
+    bail,
+    shared::error::{Context, Result},
+};
 use crate::{dialogs, shared, windows};
-use anyhow::{bail, Context, Result};
 use std::{
     ffi::OsString,
     fs,
@@ -34,8 +37,11 @@ fn remove_temp_dirs(update_succeeded: bool, temp_path_new: &Path, temp_path_old:
 /// If the second move fails, the old version is moved back.
 fn replace_current_dir(current_dir: &Path, temp_path_old: &Path, temp_path_new: &Path, retry_delay_ms: i32) -> Result<()> {
     info!("Backing up current dir to {:?}", temp_path_old);
-    shared::retry_io_ex(|| fs::rename(current_dir, temp_path_old), retry_delay_ms, 10)
-        .context("Unable to start the update, because one or more running processes prevented it. Try again later, or if the issue persists, restart your computer.")?;
+    shared::retry_io_ex(|| fs::rename(current_dir, temp_path_old), retry_delay_ms, 10).context(
+        "Unable to start the update, because one or more \
+                                                                                                running processes prevented it. Try again later, \
+                                                                                                or if the issue persists, restart your computer.",
+    )?;
 
     info!("Replacing current dir with {:?}", temp_path_new);
     if let Err(e) = shared::retry_io_ex(|| fs::rename(temp_path_new, current_dir), retry_delay_ms, 30) {
@@ -44,12 +50,14 @@ fn replace_current_dir(current_dir: &Path, temp_path_old: &Path, temp_path_new: 
         if let Err(e2) = shared::retry_io_ex(|| fs::rename(temp_path_old, current_dir), retry_delay_ms, 10) {
             error!("Failed to restore the previous version ({}), it is still in {:?}", e2, temp_path_old);
             return Err(e).context(
-                "Unable to complete the update, and the app was left in a broken state. You may need to re-install or repair this application manually.",
+                "Unable to complete the update, and the app was left in a broken state. You may need to re-install or repair \
+                                   this application manually.",
             );
         }
         info!("Restored the previous version to {:?}", current_dir);
         return Err(e).context(
-            "Unable to complete the update, the previous version was restored. Try again later, or if the issue persists, restart your computer.",
+            "Unable to complete the update, the previous version was restored. Try again later, or if the issue persists, \
+                               restart your computer.",
         );
     }
     Ok(())

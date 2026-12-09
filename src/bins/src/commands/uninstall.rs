@@ -1,7 +1,7 @@
 use crate::{dialogs, shared, windows};
 use velopack::{constants, locator::VelopackLocator};
 
-use anyhow::{bail, Result};
+use crate::{bail, shared::error::Result};
 
 pub fn uninstall(locator: &VelopackLocator, delete_self: bool) -> Result<()> {
     info!("Command: Uninstall");

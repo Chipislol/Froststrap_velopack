@@ -4,12 +4,12 @@
 #[macro_use]
 extern crate log;
 
-use anyhow::{anyhow, bail, Result};
 use clap::{arg, value_parser, ArgAction, ArgMatches, Command};
 use std::ffi::OsString;
 use std::{env, path::PathBuf};
 use velopack::locator::{auto_locate_app_manifest, LocationContext};
 use velopack::logging::*;
+use velopack_bins::{bail, err, shared::error::Result};
 use velopack_bins::{shared::OperationWait, *};
 
 // Lets the x86/x64 build start on Windows 7 (see src/win7-shims).
@@ -200,16 +200,16 @@ fn main_inner() -> Result<()> {
 
     let (subcommand, subcommand_matches) = matches
         .subcommand()
-        .ok_or_else(|| anyhow!("No known subcommand was used. Try `--help` for more information."))?;
+        .ok_or_else(|| err!("No known subcommand was used. Try `--help` for more information."))?;
 
     let result = match subcommand {
         #[cfg(target_os = "windows")]
-        "uninstall" => uninstall(location_context, subcommand_matches).map_err(|e| anyhow!("Uninstall error: {}", e)),
+        "uninstall" => uninstall(location_context, subcommand_matches).map_err(|e| err!("Uninstall error: {}", e)),
         #[cfg(target_os = "windows")]
-        "update-self" => update_self(location_context, subcommand_matches).map_err(|e| anyhow!("Update-self error: {}", e)),
-        "start" => start(location_context, subcommand_matches).map_err(|e| anyhow!("Start error: {}", e)),
-        "apply" => apply(location_context, subcommand_matches).map_err(|e| anyhow!("Apply error: {}", e)),
-        "patch" => patch(location_context, subcommand_matches).map_err(|e| anyhow!("Patch error: {}", e)),
+        "update-self" => update_self(location_context, subcommand_matches).map_err(|e| err!("Update-self error: {}", e)),
+        "start" => start(location_context, subcommand_matches).map_err(|e| err!("Start error: {}", e)),
+        "apply" => apply(location_context, subcommand_matches).map_err(|e| err!("Apply error: {}", e)),
+        "patch" => patch(location_context, subcommand_matches).map_err(|e| err!("Patch error: {}", e)),
         _ => bail!("Unknown subcommand '{subcommand}'. Try `--help` for more information."),
     };
 

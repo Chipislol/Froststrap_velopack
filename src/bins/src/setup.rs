@@ -4,12 +4,12 @@
 #[macro_use]
 extern crate log;
 
-use anyhow::Result;
 use clap::{arg, value_parser, ArgMatches, Command};
 use memmap2::Mmap;
 use std::ffi::OsString;
 use std::fs::File;
 use std::{env, path::PathBuf};
+use velopack_bins::shared::error::Result;
 use velopack_bins::*;
 
 // Lets the x86/x64 build start on Windows 7 (see src/win7-shims).

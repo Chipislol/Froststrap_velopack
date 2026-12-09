@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use anyhow::{anyhow, bail, Result};
+use crate::{bail, err, shared::error::Result};
 use glob::glob;
 use same_file::is_same_file;
 use velopack::{locator::ShortcutLocationFlags, locator::VelopackLocator, wide_strings::*};
@@ -417,7 +417,7 @@ where
         unsafe {
             let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
             if hr.is_err() {
-                return Err(anyhow!(hr));
+                return Err(crate::shared::error::Error::from(windows::core::Error::from(hr)));
             }
             // This sleep is necessary to ensure that the COM context is fully initialized.
             // I don't know why we need it, but if we don't have it then subsequent COM calls
@@ -432,8 +432,8 @@ where
 
     t.join().map_err(|e| {
         e.downcast_ref::<Box<dyn std::error::Error + Send>>()
-            .map(|err| anyhow::anyhow!(err.to_string())) // Convert to anyhow using error string
-            .unwrap_or_else(|| anyhow::anyhow!("Thread panicked or returned an unknown error type"))
+            .map(|err| crate::err!(err.to_string())) // keep the message of the thread's error
+            .unwrap_or_else(|| crate::err!("Thread panicked or returned an unknown error type"))
     })?
 }
 
@@ -532,7 +532,7 @@ impl Lnk {
 
     pub unsafe fn save(&mut self) -> Result<()> {
         if self.my_path.as_os_str().is_empty() {
-            return Err(anyhow!("Cannot save shortcut without a path."));
+            return Err(err!("Cannot save shortcut without a path."));
         }
         Ok(self.pf.Save(None, true)?)
     }

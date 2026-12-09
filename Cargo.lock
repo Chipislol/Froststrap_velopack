@@ -2409,7 +2409,6 @@ dependencies = [
 name = "velopack"
 version = "0.0.0-local"
 dependencies = [
- "anyhow",
  "bitflags",
  "glob",
  "libc",
@@ -2441,7 +2440,6 @@ dependencies = [
 name = "velopack_bins"
 version = "0.0.0-local"
 dependencies = [
- "anyhow",
  "bitflags",
  "clap",
  "embed-resource",
@@ -2487,7 +2485,6 @@ dependencies = [
 name = "velopack_l18n"
 version = "0.0.0-local"
 dependencies = [
- "anyhow",
  "fluent",
  "fluent-bundle",
  "fluent-langneg",
@@ -2509,7 +2506,6 @@ dependencies = [
 name = "velopack_wix"
 version = "0.0.0-local"
 dependencies = [
- "anyhow",
  "cfb",
  "remove_dir_all",
  "tempfile",

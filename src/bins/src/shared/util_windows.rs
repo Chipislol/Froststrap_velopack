@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use crate::{bail, shared::error::Result};
 use regex_lite::Regex;
 use semver::Version;
 use std::{

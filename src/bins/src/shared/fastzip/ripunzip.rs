@@ -14,7 +14,7 @@ use std::{
     sync::Mutex,
 };
 
-use anyhow::{Context, Result};
+use crate::shared::error::{Context, Result};
 use rayon::prelude::*;
 use zip::{read::ZipFile, ZipArchive};
 
@@ -61,10 +61,10 @@ pub trait FilenameFilter {
 /// The underlying engine used by the unzipper. This is different
 /// for files and URIs.
 trait UnzipEngineImpl {
-    fn unzip(&mut self, options: UnzipOptions, directory_creator: &DirectoryCreator) -> Vec<anyhow::Error>;
+    fn unzip(&mut self, options: UnzipOptions, directory_creator: &DirectoryCreator) -> Vec<crate::shared::error::Error>;
 
     // Due to lack of RPITIT we'll return a Vec<String> here
-    fn list(&self) -> Result<Vec<String>, anyhow::Error>;
+    fn list(&self) -> Result<Vec<String>, crate::shared::error::Error>;
 }
 
 /// Engine which knows how to unzip a file.
@@ -72,11 +72,11 @@ trait UnzipEngineImpl {
 struct UnzipFileEngine(ZipArchive<CloneableSeekableReader<File>>);
 
 impl UnzipEngineImpl for UnzipFileEngine {
-    fn unzip(&mut self, options: UnzipOptions, directory_creator: &DirectoryCreator) -> Vec<anyhow::Error> {
+    fn unzip(&mut self, options: UnzipOptions, directory_creator: &DirectoryCreator) -> Vec<crate::shared::error::Error> {
         unzip_serial_or_parallel(self.0.len(), options, directory_creator, || self.0.clone(), || {})
     }
 
-    fn list(&self) -> Result<Vec<String>, anyhow::Error> {
+    fn list(&self) -> Result<Vec<String>, crate::shared::error::Error> {
         list(&self.0)
     }
 }
@@ -138,7 +138,7 @@ fn unzip_serial_or_parallel<'a, T: Read + Seek + 'a>(
     get_ziparchive_clone: impl Fn() -> ZipArchive<T> + Sync,
     // Call when a file is going to be skipped
     file_skip_callback: impl Fn() + Sync + Send + Clone,
-) -> Vec<anyhow::Error> {
+) -> Vec<crate::shared::error::Error> {
     let progress_reporter: &dyn UnzipProgressReporter = options.progress_reporter.as_ref();
     match (options.filename_filter, options.single_threaded) {
         (None, true) => (0..len)
@@ -187,7 +187,10 @@ fn unzip_serial_or_parallel<'a, T: Read + Seek + 'a>(
             // As we can't predict their order in the file, this may involve
             // arbitrary rewinds, so let's do it single-threaded.
             if !single_threaded {
-                log::warn!("Unzipping specific files - assuming --single-threaded since we currently cannot unzip specific files in a multi-threaded mode. If you need that, consider launching multiple copies of ripunzip in parallel.");
+                log::warn!(
+                    "Unzipping specific files - assuming --single-threaded since we currently cannot unzip specific files in a \
+                            multi-threaded mode. If you need that, consider launching multiple copies of ripunzip in parallel."
+                );
             }
             let mut filenames = Vec::new();
             for name in get_ziparchive_clone().file_names() {
@@ -236,7 +239,7 @@ fn extract_file_by_index<'a, T: Read + Seek + 'a>(
     password: &Option<String>,
     progress_reporter: &dyn UnzipProgressReporter,
     directory_creator: &DirectoryCreator,
-) -> Result<(), anyhow::Error> {
+) -> Result<(), crate::shared::error::Error> {
     let myzip: &mut zip::ZipArchive<T> = &mut get_ziparchive_clone();
     let file: ZipFile<T> = match password {
         None => myzip.by_index(i)?,
@@ -250,7 +253,7 @@ fn extract_file<R: Read>(
     output_directory: &Option<PathBuf>,
     progress_reporter: &dyn UnzipProgressReporter,
     directory_creator: &DirectoryCreator,
-) -> Result<(), anyhow::Error> {
+) -> Result<(), crate::shared::error::Error> {
     let name = file
         .enclosed_name()
         .as_deref()

@@ -1,5 +1,5 @@
 use crate::dialogs;
-use anyhow::{bail, Result};
+use crate::{bail, shared::error::Result};
 use std::os::unix::fs::PermissionsExt;
 use std::{fs, path::PathBuf, process::Command};
 use velopack::{bundle, locator::VelopackLocator};

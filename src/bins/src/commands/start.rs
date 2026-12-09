@@ -1,5 +1,5 @@
+use crate::shared::error::Result;
 use crate::shared::{self, OperationWait};
-use anyhow::Result;
 use std::ffi::OsString;
 use velopack::locator::LocationContext;
 

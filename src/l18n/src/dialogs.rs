@@ -3,7 +3,7 @@
 //! error on Windows, shown in a plain `MessageBoxW` so a failed install is not invisible.
 //! Update failures reach the app through the `.velopack_update_failed.json` marker and its `OnUpdateFailed` hook.
 
-use anyhow::{bail, Result};
+use std::fmt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -17,11 +17,23 @@ pub fn get_silent() -> bool {
     SILENT.load(Ordering::Relaxed)
 }
 
+/// Returned by [`ask_user_to_elevate`] when `--silent` forbids the OS elevation prompt.
+#[derive(Debug)]
+pub struct ElevationRefused;
+
+impl fmt::Display for ElevationRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Not allowed to ask for elevated permissions because --silent flag is set.")
+    }
+}
+
+impl std::error::Error for ElevationRefused {}
+
 /// Elevation is still allowed without asking: the OS prompt (pkexec / osascript / UAC) is the confirmation.
 /// With `--silent` it is refused, since that prompt would not be silent.
-pub fn ask_user_to_elevate(app_title: &str, new_version: &str) -> Result<()> {
+pub fn ask_user_to_elevate(app_title: &str, new_version: &str) -> Result<(), ElevationRefused> {
     if get_silent() {
-        bail!("Not allowed to ask for elevated permissions because --silent flag is set.");
+        return Err(ElevationRefused);
     }
     info!("Elevation is required to update {app_title} to {new_version}, requesting it from the OS.");
     Ok(())

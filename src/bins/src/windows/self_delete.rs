@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::shared::error::Result;
 use std::{os::windows::process::CommandExt, path::Path, process::Command as Process};
 
 pub fn register_intent_to_delete_self(delay_seconds: usize, root_dir: &Path) -> Result<()> {

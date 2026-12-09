@@ -1,5 +1,5 @@
 use crate::{shared as util, shared::runtime_arch::RuntimeArch};
-use anyhow::{anyhow, bail, Result};
+use crate::{bail, err, shared::error::Result};
 use regex_lite::Regex;
 use std::process::Command as Process;
 use std::{collections::HashMap, fs, path::Path, sync::LazyLock};
@@ -90,18 +90,18 @@ fn def_installer_routine(installer_path: &Path, quiet: bool) -> Result<RuntimeIn
 
     info!("Running installer: '{:?}', args={:?}", installer_path, args);
     let mut cmd = Process::new(installer_path).args(&args).spawn()?;
-    let result: i32 = cmd.wait()?.code().ok_or_else(|| anyhow!("Unable to get installer exit code."))?;
+    let result: i32 = cmd.wait()?.code().ok_or_else(|| err!("Unable to get installer exit code."))?;
 
     // https://johnkoerner.com/install/windows-installer-error-codes/
     match result {
         0 => Ok(RuntimeInstallResult::InstallSuccess), // success
-        1602 => Err(anyhow!("User cancelled installation.")),
-        1618 => Err(anyhow!("Another installation is already in progress.")),
+        1602 => Err(err!("User cancelled installation.")),
+        1618 => Err(err!("Another installation is already in progress.")),
         3010 => Ok(RuntimeInstallResult::RestartRequired), // success, restart required
-        5100 => Err(anyhow!("System does not meet runtime requirements.")),
+        5100 => Err(err!("System does not meet runtime requirements.")),
         1638 => Ok(RuntimeInstallResult::InstallSuccess), // a newer compatible version is already installed
         1641 => Ok(RuntimeInstallResult::RestartRequired), // installer initiated a restart
-        _ => Err(anyhow!("Installer failed with exit code: {}", result)),
+        _ => Err(err!("Installer failed with exit code: {}", result)),
     }
 }
 
@@ -327,7 +327,7 @@ fn get_dotnet_base_path(runtime_arch: RuntimeArch, runtime_type: DotnetRuntimeTy
     if runtime_arch == RuntimeArch::X86 {
         let pf32 = super::known_path::get_program_files_x86()?;
         let join = Path::new(&pf32).join("dotnet").join(dotnet_path);
-        let result = join.to_str().ok_or_else(|| anyhow!("Unable to convert path to string."))?;
+        let result = join.to_str().ok_or_else(|| err!("Unable to convert path to string."))?;
         return Ok(result.to_string());
     }
 
@@ -346,14 +346,14 @@ fn get_dotnet_base_path(runtime_arch: RuntimeArch, runtime_type: DotnetRuntimeTy
     // if on an arm64 system, looking for an x64 dotnet, it will be in a subdirectory
     if runtime_arch == RuntimeArch::X64 && system == RuntimeArch::Arm64 {
         let join = Path::new(&pf64).join("dotnet").join("x64").join(dotnet_path);
-        let result = join.to_str().ok_or_else(|| anyhow!("Unable to convert path to string."))?;
+        let result = join.to_str().ok_or_else(|| err!("Unable to convert path to string."))?;
         return Ok(result.to_string());
     }
 
     // if we're here, we are looking for x64 on an x64 system, or arm64 on an arm64 system,
     // which will always be in %pf%\dotnet
     let join = Path::new(&pf64).join("dotnet").join(dotnet_path);
-    let result = join.to_str().ok_or_else(|| anyhow!("Unable to convert path to string."))?;
+    let result = join.to_str().ok_or_else(|| err!("Unable to convert path to string."))?;
     Ok(result.to_string())
 }
 
@@ -523,10 +523,10 @@ static REGEX_DOTNET: LazyLock<Regex> = LazyLock::new(|| {
 fn parse_dotnet_version(version: &str) -> Result<DotnetInfo> {
     let caps = REGEX_DOTNET
         .captures(version)
-        .ok_or_else(|| anyhow!("Invalid dotnet version string: '{}'", version))?;
+        .ok_or_else(|| err!("Invalid dotnet version string: '{}'", version))?;
     let version_str = caps
         .name("version")
-        .ok_or_else(|| anyhow!("Invalid dotnet version string: '{}'", version))?
+        .ok_or_else(|| err!("Invalid dotnet version string: '{}'", version))?
         .as_str();
     let architecture_str = caps.name("arch").map(|m| m.as_str()).unwrap_or("x64");
     let runtime_type_str = caps.name("type").map(|m| m.as_str()).unwrap_or("desktop");
@@ -539,8 +539,8 @@ fn parse_dotnet_version(version: &str) -> Result<DotnetInfo> {
         bail!("Invalid dotnet version string: '{}'", version);
     }
 
-    let architecture = RuntimeArch::from_str(architecture_str).ok_or_else(|| anyhow!("Invalid dotnet version string: '{}'", version))?;
-    let runtime_type = DotnetRuntimeType::parse(runtime_type_str).ok_or_else(|| anyhow!("Invalid dotnet version string: '{}'", version))?;
+    let architecture = RuntimeArch::from_str(architecture_str).ok_or_else(|| err!("Invalid dotnet version string: '{}'", version))?;
+    let runtime_type = DotnetRuntimeType::parse(runtime_type_str).ok_or_else(|| err!("Invalid dotnet version string: '{}'", version))?;
     let version_str = format!("{}.{}.{}", major, minor, build);
     let display_name = format!(".NET {} {:?} {:?}", version_str, architecture, runtime_type);
     Ok(DotnetInfo {
@@ -586,11 +586,11 @@ impl RuntimeInfo for WebView2Info {
 
         info!("Running installer: '{:?}', args={:?}", installer_path, args);
         let mut cmd = Process::new(installer_path).args(&args).spawn()?;
-        let result: i32 = cmd.wait()?.code().ok_or_else(|| anyhow!("Unable to get installer exit code."))?;
+        let result: i32 = cmd.wait()?.code().ok_or_else(|| err!("Unable to get installer exit code."))?;
 
         match result {
             0 => Ok(RuntimeInstallResult::InstallSuccess), // success
-            _ => Err(anyhow!("Installer failed with exit code: {}", result)),
+            _ => Err(err!("Installer failed with exit code: {}", result)),
         }
     }
 }

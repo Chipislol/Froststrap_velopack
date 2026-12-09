@@ -22,8 +22,8 @@ pub enum SetupError {
     #[error("Failed to stop application ({error}), please close the application and try running the installer again.")]
     StopApplicationFailed { app_title: String, error: String },
     #[error(
-        "Failed to remove existing application directory, please close the application and try running the installer again. \
-        If the issue persists, try uninstalling first via Programs & Features, or restarting your computer."
+        "Failed to remove existing application directory, please close the application and try running the installer again. If the issue \
+             persists, try uninstalling first via Programs & Features, or restarting your computer."
     )]
     RemoveExistingDirFailed { app_title: String },
     #[error("This installer is missing a critical binary (Update.exe). Please contact the application author.")]
@@ -114,7 +114,7 @@ mod tests {
             SetupError::InsufficientDiskSpace {
                 app_title: "MyApp".to_string(),
                 required_space: "832.98 MB".to_string(),
-                available_space: "1.00 MB".to_string(),
+                available_space: "1.00 MB".to_string()
             }
             .to_string(),
             "MyApp requires at least 832.98 MB disk space to be installed. There is only 1.00 MB available."
@@ -132,8 +132,8 @@ mod tests {
                 app_title: "MyApp".to_string()
             }
             .to_string(),
-            "Failed to remove existing application directory, please close the application and try running the installer again. \
-            If the issue persists, try uninstalling first via Programs & Features, or restarting your computer."
+            "Failed to remove existing application directory, please close the application and try running the installer again. If the \
+                    issue persists, try uninstalling first via Programs & Features, or restarting your computer."
         );
     }
 
@@ -193,14 +193,14 @@ mod tests {
 
     #[test]
     fn downcast_roundtrip() {
-        let err: anyhow::Error = SetupError::MainExeMissing {
+        let err: crate::shared::error::Error = SetupError::MainExeMissing {
             app_title: "MyApp".to_string(),
         }
         .into();
         let err = err.context("installation failed");
         let setup_err = err
             .downcast_ref::<SetupError>()
-            .expect("SetupError should survive anyhow conversion and context");
+            .expect("SetupError should survive conversion and context");
         assert_eq!(setup_err.app_title(), Some("MyApp"));
     }
 }

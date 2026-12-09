@@ -17,7 +17,7 @@
 use std::fs;
 use std::path::Path;
 
-use anyhow::{bail, Context, Result};
+use crate::Error;
 
 /// The OID of the non-critical X.509 extension carrying the channel tag payload
 /// (Google Omaha `certificate_tag`; `oidChromeTag`).
@@ -117,19 +117,23 @@ pub fn read_channel_from_signature(raw_sig: &[u8]) -> Option<String> {
 /// `channel` is validated against `^[a-z0-9-]{1,64}$` first; anything else is rejected. The
 /// manifest is replaced atomically (write temp + rename) so a crash cannot leave it truncated.
 /// Returns an error if the manifest or its `<channel>` element cannot be found. Never panics.
-pub fn patch_installed_channel(root_app_dir: &Path, channel: &str) -> Result<()> {
+pub fn patch_installed_channel(root_app_dir: &Path, channel: &str) -> Result<(), Error> {
     if !is_valid_channel(channel) {
-        bail!("Refusing to patch invalid channel (must match ^[a-z0-9-]{{1,64}}$)");
+        return Err(Error::Other("Refusing to patch invalid channel (must match ^[a-z0-9-]{1,64}$)".into()));
     }
 
     let manifest_path = root_app_dir.join("current").join("sq.version");
-    let xml = fs::read_to_string(&manifest_path).with_context(|| format!("Failed to read manifest at {:?}", manifest_path))?;
+    let xml = fs::read_to_string(&manifest_path).map_err(|e| Error::Other(format!("Failed to read manifest at {:?}: {e}", manifest_path)))?;
 
     const START_TAG: &str = "<channel>";
     const END_TAG: &str = "</channel>";
-    let start = xml.find(START_TAG).with_context(|| format!("No <channel> element found in {:?}", manifest_path))?;
+    let start = xml
+        .find(START_TAG)
+        .ok_or_else(|| Error::Other(format!("No <channel> element found in {:?}", manifest_path)))?;
     let inner_start = start + START_TAG.len();
-    let inner_len = xml[inner_start..].find(END_TAG).with_context(|| format!("Unterminated <channel> element in {:?}", manifest_path))?;
+    let inner_len = xml[inner_start..]
+        .find(END_TAG)
+        .ok_or_else(|| Error::Other(format!("Unterminated <channel> element in {:?}", manifest_path)))?;
 
     let mut patched = String::with_capacity(xml.len() + channel.len());
     patched.push_str(&xml[..inner_start]);
@@ -138,8 +142,8 @@ pub fn patch_installed_channel(root_app_dir: &Path, channel: &str) -> Result<()>
 
     if patched != xml {
         let tmp_path = manifest_path.with_extension("version.tmp");
-        fs::write(&tmp_path, &patched).with_context(|| format!("Failed to write patched manifest at {:?}", tmp_path))?;
-        fs::rename(&tmp_path, &manifest_path).with_context(|| format!("Failed to replace manifest at {:?}", manifest_path))?;
+        fs::write(&tmp_path, &patched).map_err(|e| Error::Other(format!("Failed to write patched manifest at {:?}: {e}", tmp_path)))?;
+        fs::rename(&tmp_path, &manifest_path).map_err(|e| Error::Other(format!("Failed to replace manifest at {:?}: {e}", manifest_path)))?;
     }
 
     Ok(())
@@ -189,7 +193,13 @@ pub mod test_support {
 
     /// Builds a well-formed tag blob for `channel`.
     pub fn valid_tag(channel: &str) -> Vec<u8> {
-        build_tag(&super::CHANNEL_TAG_MAGIC, super::FORMAT_VERSION, channel.len() as u16, channel.as_bytes(), None)
+        build_tag(
+            &super::CHANNEL_TAG_MAGIC,
+            super::FORMAT_VERSION,
+            channel.len() as u16,
+            channel.as_bytes(),
+            None,
+        )
     }
 
     /// Wraps a tag in surrounding junk bytes, emulating its position inside a larger signature blob.
@@ -240,7 +250,10 @@ mod tests {
 
     #[test]
     fn valid_tag_embedded_in_junk() {
-        assert_eq!(read_channel_from_signature(&embed_in_junk(&valid_tag("stable-2"))), Some("stable-2".to_string()));
+        assert_eq!(
+            read_channel_from_signature(&embed_in_junk(&valid_tag("stable-2"))),
+            Some("stable-2".to_string())
+        );
     }
 
     #[test]
