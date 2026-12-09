@@ -30,7 +30,7 @@ velopack = { path = "src/lib-rust", features = ["file-logging", "public-utils"] 
 velopack_bins = { path = "src/bins" }
 velopack_l18n = { path = "src/l18n" }
 velopack_win7_shims = { path = "src/win7-shims" }
-log = "0.4"
+log = { version = "0.4", features = ["alloc" ] }
 ureq = "3.5"
 url = "2.5.9"
 semver = "1.0"

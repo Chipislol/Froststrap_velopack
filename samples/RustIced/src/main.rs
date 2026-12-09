@@ -1,10 +1,9 @@
-// NOTE: This sample uses unwrap() liberally for brevity. In production code,
-// you should handle errors properly (e.g. with Result, match, or unwrap_or).
+//! NOTE: This sample uses unwrap() liberally for brevity. In production code,
+//! you should handle errors properly (e.g. with Result, match, or unwrap_or).
 #![windows_subsystem = "windows"]
 
 mod logger;
 
-use anyhow::Result;
 use iced::widget::{button, column, container, scrollable, space, text};
 use iced::Task;
 use velopack::*;
@@ -33,8 +32,6 @@ pub struct AppState {
 }
 
 impl AppState {
-    // NOTE: This sample uses unwrap() for brevity. In production code,
-    // you should handle errors properly (e.g. with Result, match, or unwrap_or).
     pub fn new() -> (Self, Task<Message>) {
         let source = sources::FileSource::new(env!("RELEASES_DIR"));
         let um = UpdateManager::new(source, None, None);
@@ -69,7 +66,7 @@ pub enum AppStatus {
     ReadyToRestart,
 }
 
-fn main() -> Result<()> {
+fn main() -> iced::Result {
     logger::IcedLogger::init();
     VelopackApp::build().run();
     
@@ -77,20 +74,14 @@ fn main() -> Result<()> {
 
     iced::application(AppState::new, update, view)
         .title(title)
-        .window_size(iced::Size::new(600.0, 400.0))
-        .centered()
         .subscription(logger::IcedLogger::subscription)
-        .run()?;
-    
-    Ok(())
+        .run()
 }
 
 fn title(_state: &AppState) -> String {
     "Velopack Rust Sample".to_string()
 }
 
-// NOTE: This sample uses unwrap() for brevity. In production code,
-// you should handle errors properly (e.g. with Result, match, or unwrap_or).
 fn update(state: &mut AppState, message: Message) -> Task<Message> {
     match message {
         Message::CheckForUpdates => {
