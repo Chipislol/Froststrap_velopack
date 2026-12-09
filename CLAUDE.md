@@ -240,9 +240,12 @@ cross-language type generator were removed.
   - No `anyhow`: the bins use `velopack_bins::shared::error` (`Error`, `Result`, `Context`, `bail!`, `err!`), which keeps
     the wrapped error so `downcast_ref` still finds `io::Error`/`clap::Error`/`SetupError` through added context.
     `lib-rust` and `wix-dll` return `velopack::Error`; `l18n` returns its own `ElevationRefused`.
-  - Froststrap builds the shipped binaries with `-Z build-std=std,panic_abort -Z build-std-features=optimize_for_size`
+  - Froststrap builds UpdateMac/UpdateNix with `-Z build-std=std,panic_abort -Z build-std-features=optimize_for_size`
     (nightly + `rust-src`, see its xtask `build_update_binaries`): UpdateMac arm64 1.22 MB -> 0.96 MB. Adding
     `-Zunstable-options -Cpanic=immediate-abort` saves another ~100 KB but panics then bypass `log-panics` entirely.
+    Windows keeps the prebuilt std: with build-std + LTO, recent nightlies fail to link
+    `core::os::windows::__fastfail` (LNK2019 from `compiler_builtins` and `std::process::abort`), and the Win7 shims are
+    verified against the prebuilt std.
   - Measured but not worth it: `opt-level = "s"` (larger), slimming clap features.
   - Measured, not yet applied: zstd with `default-features = false` (no legacy decoders / dictionary builder; only
     `Decoder::with_dictionary` is used) saves ~100 KB; keeping `ureq::Error` out of `velopack::Error` (e.g. storing it as
